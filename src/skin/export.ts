@@ -7,7 +7,7 @@ import { encodeTexture } from '../formats/texture.ts';
 import { bake } from './bake.ts';
 import type { Edits, ShapeEdit, SkinEdit, Untinted } from './edits.ts';
 import { writeShape } from './shape.ts';
-import { editedItems, isReshaped, untintedParts } from './summary.ts';
+import { editedItems, isRemodeled, isReshaped, untintedParts } from './summary.ts';
 
 export interface ModInfo {
   name: string;
@@ -27,11 +27,11 @@ export function folderName(name: string): string {
 }
 
 /** Mods de los que salen los archivos de partida, sin repetir. */
-export function borrowedMods({ textures, untinted, shapes }: Edits): string[] {
+export function borrowedMods({ textures, untinted, shapes, models }: Edits): string[] {
   const sources = [
     ...[...textures.values()].map((edit) => edit.texture),
     ...[...untinted.values()].map(({ file }) => file),
-    ...[...shapes.values()].map(({ model }) => model),
+    ...[...shapes.values(), ...models.values()].map(({ model }) => model),
   ];
   return [...new Set(sources.map(({ mod }) => mod).filter((mod) => mod !== null))];
 }
@@ -41,7 +41,7 @@ function readme(edits: Edits, info: ModInfo): string {
   const items = editedItems(edits).map(({ id, title }) => {
     const parts = untintedParts(edits, id);
     const notes = [
-      isReshaped(edits, id) && 'forma retocada',
+      isRemodeled(edits, id) ? 'modelo cambiado en Blender' : isReshaped(edits, id) && 'forma retocada',
       parts.length > 0 && `sin pigmento: ${parts.join(', ').toLowerCase()}`,
     ].filter(Boolean);
     return notes.length ? `${title} (${notes.join('; ')})` : title;
@@ -54,8 +54,8 @@ function readme(edits: Edits, info: ModInfo): string {
     ...items.map((item) => `  - ${item}`),
     ...(edits.untinted.size ? ['', 'Sin pigmento: el tono de armadura que elijas en casa no cambia esas partes, que se ven con los colores del mod.'] : []),
     '',
-    ...(edits.shapes.size
-      ? ['Forma retocada: lleva modelos del juego con las medidas cambiadas. Siguen siendo de Capcom: tenlo en cuenta antes de publicarlo.', '']
+    ...(edits.shapes.size || edits.models.size
+      ? ['Forma retocada: lleva modelos del juego cambiados. Siguen siendo de Capcom: tenlo en cuenta antes de publicarlo.', '']
       : []),
     'Instalación en MHGURecomp (PC): copia la carpeta de este ZIP dentro de la carpeta mods del juego.',
     'Se activa y se ordena en la pestaña Mods de los ajustes. Si otro mod cambia lo mismo, gana el último de la lista.',
@@ -87,7 +87,7 @@ export async function buildMod(
   const folder = folderName(info.name);
   const byFile = new Map<string, ArcEntry[]>();
   const add = (path: string, entry: ArcEntry) => byFile.set(path, [...(byFile.get(path) ?? []), entry]);
-  const { textures, untinted, shapes } = edits;
+  const { textures, untinted, shapes, models } = edits;
   let done = 0;
   for (const edit of textures.values()) {
     onProgress(done++, textures.size);
@@ -96,6 +96,8 @@ export async function buildMod(
   }
   for (const piece of untinted.values()) add(piece.file.file, untintedEntry(piece));
   for (const edit of shapes.values()) add(edit.model.file, reshapedEntry(edit));
+  // Los que además tienen medidas ya van dentro de los de arriba.
+  for (const [id, { own }] of models) if (!shapes.has(id)) add(own.file, own.entry);
 
   const files: Zippable = { [`${folder}/LEEME.txt`]: strToU8(`\uFEFF${readme(edits, info)}`) };
   for (const [path, entries] of byFile) {

@@ -72,7 +72,7 @@ export function StageView(props: Props) {
   }, []);
 
   useEffect(() => {
-    if (opened) stage.current?.show(opened.loaded.models, opened.item.category === ARMOR ? 'armor' : 'weapon');
+    if (opened) stage.current?.show(opened.loaded.models, opened.item.category === ARMOR ? 'armor' : 'weapon', opened.item.id);
   }, [opened]);
 
   useEffect(() => {

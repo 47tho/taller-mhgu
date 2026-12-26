@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ARMOR, PARTS, type CatalogItem, type Sex } from '../game/catalog.ts';
 import { loadItem, type ItemModel, type ItemTexture, type LoadedItem } from '../game/item.ts';
-import type { EditedItem } from '../skin/edits.ts';
+import type { EditedItem, Edits } from '../skin/edits.ts';
 import { findPalette } from '../skin/palette.ts';
 import { messageOf, type Game } from './use-game.ts';
 
@@ -23,6 +23,8 @@ export interface ShapeTarget {
 export interface OpenedItem {
   item: CatalogItem;
   loaded: LoadedItem;
+  /** Los modelos del juego, aunque se estén viendo los de Blender. */
+  originals: ItemModel[];
   edited: EditedItem;
   pieces: Piece[];
   targets: ShapeTarget[];
@@ -89,10 +91,22 @@ async function open(item: CatalogItem, game: Game): Promise<OpenedItem> {
   return {
     item,
     loaded,
+    originals: loaded.models,
     edited: { id: item.id, title: item.title, category: item.category, palette },
     pieces: findPieces(item, loaded.textures),
     targets: findTargets(item, loaded.models),
     sexes,
+  };
+}
+
+/** La misma pieza con los modelos cambiados en Blender en lugar de los del juego. */
+export function withOwnModels(opened: OpenedItem, edits: Edits['models']): OpenedItem {
+  if (!opened.originals.some(({ id }) => edits.has(id))) return opened;
+  const swap = (models: ItemModel[]) => models.map((model) => edits.get(model.id)?.own ?? model);
+  return {
+    ...opened,
+    loaded: { ...opened.loaded, models: swap(opened.originals) },
+    targets: opened.targets.map((target) => ({ ...target, models: swap(target.models) })),
   };
 }
 

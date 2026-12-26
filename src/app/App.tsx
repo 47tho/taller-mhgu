@@ -15,7 +15,7 @@ import type { Hit } from '../viewer/stage.ts';
 import { useEditorView, WHOLE } from './use-editor-view.ts';
 import { useGame, type Game } from './use-game.ts';
 import { useMediaQuery } from './use-media-query.ts';
-import { useOpenedItem } from './use-opened-item.ts';
+import { useOpenedItem, withOwnModels } from './use-opened-item.ts';
 import { usePreview } from './use-preview.ts';
 import { useSelectedId } from './use-selected-id.ts';
 import { useSkin } from './use-skin.ts';
@@ -37,8 +37,10 @@ export function App() {
   const { game } = state;
   const skin = useSkin(game?.isDemo ?? true);
   const [selectedId, select] = useSelectedId(game);
-  const { opened, isLoading, error } = useOpenedItem(game, selectedId);
-  const [view, updateView] = useEditorView(opened);
+  const { opened: original, isLoading, error } = useOpenedItem(game, selectedId);
+  const { models } = skin.edits;
+  const opened = useMemo(() => original && withOwnModels(original, models), [original, models]);
+  const [view, updateView] = useEditorView(original);
   const thumbnails = useThumbnails(game);
   const [wantedSex, setSex] = useState<Sex>('m');
   const [isComparing, setIsComparing] = useState(false);
@@ -53,8 +55,8 @@ export function App() {
   useEffect(() => startOver(), [game, startOver]);
   useEffect(() => {
     setNotice(null);
-    if (opened) document.title = `${opened.item.title} · Taller de skins`;
-  }, [opened]);
+    if (original) document.title = `${original.item.title} · Taller de skins`;
+  }, [original]);
 
   const sex = opened?.sexes.length ? (opened.sexes.includes(wantedSex) ? wantedSex : opened.sexes[0]) : null;
   const visible = useMemo(
@@ -117,7 +119,7 @@ export function App() {
       {isWide && <aside className="app__library">{library}</aside>}
 
       <StageView
-        opened={opened}
+        opened={isComparing ? original : opened}
         isLoading={isLoading || (state.isLoading && !game)}
         error={error}
         sex={sex}
@@ -140,6 +142,7 @@ export function App() {
               sex={sex}
               visible={visible}
               pictures={preview.pictures}
+              tints={preview.tints}
               factory={factory}
               onView={updateView}
               onSpotlight={setSpotlit}

@@ -20,7 +20,7 @@ export interface CurrentModel {
 
 export interface OwnModel {
   original: ItemModel;
-  /** El mismo archivo con las piezas de Blender dentro. */
+  /** El mismo archivo con las piezas de Blender dentro, o el propio original si vuelve a ser como el del juego. */
   own: ItemModel;
 }
 
@@ -57,7 +57,7 @@ function fillWeights(mesh: MeshData, sources: MeshData[], boneCount: number): Me
   return { ...mesh, skin };
 }
 
-/** Las piezas de un modelo que han cambiado, o `null` si ninguna. */
+/** Las piezas que no son como las del juego, o `null` si el modelo es el que ya se está viendo. */
 function findChanges(file: ModelFile, { original, current, shape }: CurrentModel, pieces: BlenderPiece[]): Map<number, MeshData> | null {
   const slack = file.extent / POSITION_STEPS;
   const sources = original.meshes.map(({ index }) => readMeshData(file, file.records[index]));
@@ -68,8 +68,9 @@ function findChanges(file: ModelFile, { original, current, shape }: CurrentModel
   original.meshes.forEach(({ index }, m) => {
     const own = pieces.filter(({ tag }) => tag!.index === index);
     const next = own.length ? mergeMeshes(own.map(({ mesh }) => mesh)) : EMPTY_MESH;
-    if (isSameMesh(sources[m], next, slack)) return;
-    changes.set(index, next.triangles.length ? fillWeights(next, sources, file.boneCount) : next);
+    if (!isSameMesh(sources[m], next, slack)) {
+      changes.set(index, next.triangles.length ? fillWeights(next, sources, file.boneCount) : next);
+    }
     // Si está como se veía en el taller, quien lo cambió fue el taller y no Blender.
     const now = current.meshes.findIndex((mesh) => mesh.index === index);
     const seen = now < 0 ? EMPTY_MESH : { ...readMeshData(shown, shown.records[index]), ...bent[now] };
@@ -117,7 +118,7 @@ export function fromBlender(bytes: Uint8Array, models: CurrentModel[]): FromBlen
     );
     const source = unpack(original.entry);
     const changes = findChanges(openModel(source), model, usable);
-    if (changes) result.changed.push({ original, own: rebuild(original, source, changes) });
+    if (changes) result.changed.push({ original, own: changes.size ? rebuild(original, source, changes) : original });
     else result.same.push(original);
   }
   return result;

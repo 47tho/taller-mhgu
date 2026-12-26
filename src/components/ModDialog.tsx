@@ -86,7 +86,7 @@ export function ModDialog({ edits, isDemo, onRemove, onDownloaded, onClose }: Pr
             Parte de los archivos de {mods.join(', ')}. Para ti, úsala sin problema; antes de publicarla, pide permiso a su autor.
           </p>
         )}
-        {edits.shapes.size > 0 && (
+        {(edits.shapes.size > 0 || edits.models.size > 0) && (
           <p className="hint">
             Lleva modelos del juego con las medidas cambiadas, que siguen siendo de Capcom. Para ti, sin problema; tenlo en cuenta antes de
             publicarlo.

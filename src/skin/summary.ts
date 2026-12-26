@@ -27,8 +27,8 @@ export function summarize(edits: Edits, textures: ItemTexture[]): Summary {
 }
 
 /** Las armas y armaduras con cambios, sin repetir. */
-export function editedItems({ textures, untinted, shapes }: Edits): EditedItem[] {
-  const all = [...textures.values(), ...untinted.values(), ...shapes.values()];
+export function editedItems({ textures, untinted, shapes, models }: Edits): EditedItem[] {
+  const all = [...textures.values(), ...untinted.values(), ...shapes.values(), ...models.values()];
   return [...new Map(all.map(({ item }) => [item.id, item])).values()];
 }
 
@@ -41,4 +41,7 @@ export function untintedParts({ untinted }: Edits, itemId: string): string[] {
 export const isRecolored = ({ textures, untinted }: Edits, itemId: string): boolean =>
   [...textures.values(), ...untinted.values()].some(({ item }) => item.id === itemId);
 
-export const isReshaped = ({ shapes }: Edits, itemId: string): boolean => [...shapes.values()].some(({ item }) => item.id === itemId);
+export const isRemodeled = ({ models }: Edits, itemId: string): boolean => [...models.values()].some(({ item }) => item.id === itemId);
+
+export const isReshaped = (edits: Edits, itemId: string): boolean =>
+  isRemodeled(edits, itemId) || [...edits.shapes.values()].some(({ item }) => item.id === itemId);

@@ -32,8 +32,10 @@ const START: EditorView = { mode: 'color', scope: WHOLE, tone: null, pigment: nu
 export function selectionOf(opened: OpenedItem, { piece, withTwin }: EditorView, sex: Sex | null): Selection | null {
   const model = piece && opened.loaded.models.find(({ id }) => id === piece.model);
   if (!model || model.sex !== sex) return null;
-  const { twin } = anatomyOf(model).pieces[piece.index];
-  return { model, pieces: withTwin && twin !== null ? [piece.index, twin] : [piece.index] };
+  // Al deshacer un cambio de Blender, el modelo puede tener menos piezas.
+  const found = anatomyOf(model).pieces[piece.index];
+  if (!found) return null;
+  return { model, pieces: withTwin && found.twin !== null ? [piece.index, found.twin] : [piece.index] };
 }
 
 /** El color más vivo de la pieza: es el que más apetece cambiar primero, y se nota en cuanto se toca. */

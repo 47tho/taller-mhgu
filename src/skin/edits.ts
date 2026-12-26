@@ -42,16 +42,28 @@ export interface ShapeEdit {
   shape: Shape;
 }
 
+/** Un modelo cambiado en Blender. */
+export interface ModelEdit {
+  item: EditedItem;
+  /** Como viene del juego. */
+  model: ItemModel;
+  /** El mismo, con las piezas de Blender dentro. */
+  own: ItemModel;
+  fileName: string;
+}
+
 /** Todo por identificador, y solo lo que se ha tocado. */
 export interface Edits {
   textures: ReadonlyMap<string, SkinEdit>;
   untinted: ReadonlyMap<string, Untinted>;
+  /** Las medidas se aplican encima del modelo de Blender, si lo hay. */
   shapes: ReadonlyMap<string, ShapeEdit>;
+  models: ReadonlyMap<string, ModelEdit>;
 }
 
-export const NO_EDITS: Edits = { textures: new Map(), untinted: new Map(), shapes: new Map() };
+export const NO_EDITS: Edits = { textures: new Map(), untinted: new Map(), shapes: new Map(), models: new Map() };
 
-export const isEmpty = ({ textures, untinted, shapes }: Edits): boolean => !textures.size && !untinted.size && !shapes.size;
+export const isEmpty = (edits: Edits): boolean => Object.values(edits).every((map) => !map.size);
 
 export type EditAction =
   | { type: 'adjust'; item: EditedItem; textures: ItemTexture[]; values: Partial<Omit<ColorChange, 'tones'>> }
@@ -65,6 +77,9 @@ export type EditAction =
   /** Quita los cambios de color. `ids` son de texturas y de archivos de materiales. */
   | { type: 'reset'; ids: string[] }
   | { type: 'reset-shape'; models: ItemModel[] }
+  /** Pone modelos cambiados en Blender. Uno igual al del juego quita el que hubiera. */
+  | { type: 'import-models'; item: EditedItem; models: { original: ItemModel; own: ItemModel }[]; fileName: string }
+  | { type: 'remove-models'; models: ItemModel[] }
   | { type: 'remove-item'; itemId: string };
 
 function setTone(change: ColorChange, tone: number, color: string | null): ColorChange {
@@ -144,6 +159,19 @@ export function applyAction(edits: Edits, action: EditAction): Edits {
       );
     case 'reset-shape':
       return { ...edits, shapes: without(edits.shapes, (id) => action.models.some((model) => model.id === id)) };
+    case 'import-models': {
+      const models = new Map(edits.models);
+      for (const { original, own } of action.models) {
+        if (own === original) models.delete(original.id);
+        else models.set(original.id, { item: action.item, model: original, own, fileName: action.fileName });
+      }
+      // El archivo ya trae puestas las medidas que se veían al descargarlo.
+      return { ...edits, models, shapes: without(edits.shapes, (id) => action.models.some(({ original }) => original.id === id)) };
+    }
+    case 'remove-models': {
+      const isGone = (id: string) => action.models.some((model) => model.id === id);
+      return { ...edits, models: without(edits.models, isGone), shapes: without(edits.shapes, isGone) };
+    }
     case 'reset': {
       const isGone = (id: string) => action.ids.includes(id);
       return { ...edits, textures: without(edits.textures, isGone), untinted: without(edits.untinted, isGone) };
@@ -154,6 +182,7 @@ export function applyAction(edits: Edits, action: EditAction): Edits {
         textures: without(edits.textures, isGone),
         untinted: without(edits.untinted, isGone),
         shapes: without(edits.shapes, isGone),
+        models: without(edits.models, isGone),
       };
     }
   }

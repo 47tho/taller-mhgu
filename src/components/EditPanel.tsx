@@ -5,6 +5,7 @@ import type { Picture } from '../formats/bytes.ts';
 import type { Sex } from '../game/catalog.ts';
 import type { ItemTexture } from '../game/item.ts';
 import { isRecolored, isReshaped } from '../skin/summary.ts';
+import { BlenderPanel } from './BlenderPanel.tsx';
 import { Choice } from './Choice.tsx';
 import { ColorPanel } from './ColorPanel.tsx';
 import { ShapePanel } from './ShapePanel.tsx';
@@ -16,13 +17,14 @@ interface Props {
   sex: Sex | null;
   visible: ItemTexture[];
   pictures: ReadonlyMap<string, Picture>;
+  tints: ReadonlyMap<string, string>;
   factory: string;
   onView: (change: Partial<EditorView>) => void;
   onSpotlight: (tone: number | null) => void;
 }
 
 /** Los controles de la pieza abierta: su color o su forma. */
-export function EditPanel({ opened, skin, view, sex, visible, pictures, factory, onView, onSpotlight }: Props) {
+export function EditPanel({ opened, skin, view, sex, visible, pictures, tints, factory, onView, onSpotlight }: Props) {
   const { edits } = skin;
   return (
     <>
@@ -49,7 +51,10 @@ export function EditPanel({ opened, skin, view, sex, visible, pictures, factory,
           onSpotlight={onSpotlight}
         />
       ) : (
-        <ShapePanel opened={opened} skin={skin} view={view} sex={sex} onView={onView} />
+        <>
+          <ShapePanel opened={opened} skin={skin} view={view} sex={sex} onView={onView} />
+          <BlenderPanel key={opened.item.id} opened={opened} skin={skin} sex={sex} pictures={pictures} tints={tints} onView={onView} />
+        </>
       )}
     </>
   );

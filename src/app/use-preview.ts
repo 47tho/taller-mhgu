@@ -35,10 +35,10 @@ interface Options {
 export function usePreview({ opened, edits: latest, view, sex, visible, pigment, isComparing, spotlit }: Options): Preview {
   // Mover un control va por delante; el visor se pone al día en cuanto hay un hueco.
   const edits = useDeferredValue(latest);
-  const { textures, untinted, shapes: reshaped } = edits;
+  const { textures, untinted, shapes: reshaped, models } = edits;
   const pictures = useMemo(() => {
     const palette = opened?.edited.palette ?? [];
-    const current = { textures, untinted, shapes: reshaped };
+    const current = { textures, untinted, shapes: reshaped, models };
     return new Map<string, Picture>(
       visible.map((texture) => {
         if (isComparing) return [texture.id, texture.picture];
@@ -46,7 +46,7 @@ export function usePreview({ opened, edits: latest, view, sex, visible, pigment,
         return [texture.id, spotlight(current, texture, palette, spotlit)];
       }),
     );
-  }, [opened, visible, textures, untinted, reshaped, isComparing, spotlit]);
+  }, [opened, visible, textures, untinted, reshaped, models, isComparing, spotlit]);
   const tints = useMemo(() => {
     const files = (opened?.loaded.tinted ?? []).filter(({ id }) => isComparing || !untinted.has(id));
     return new Map(files.map(({ id }) => [id, pigment]));

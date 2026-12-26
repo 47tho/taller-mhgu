@@ -67,6 +67,7 @@ export class Stage {
   private readonly resizes: ResizeObserver;
   private built: BuiltItem | null = null;
   private kind: Kind = 'weapon';
+  private shownId = '';
   private readonly shown = new Map<string, Picture>();
   private tints: ReadonlyMap<string, string> = new Map();
   private shapes: ReadonlyMap<string, Shape> = new Map();
@@ -99,13 +100,20 @@ export class Stage {
     this.resizes.observe(canvas);
   }
 
-  /** Enseña otra arma o armadura. */
-  show(models: ItemModel[], kind: Kind): void {
+  /** Enseña otra arma o armadura. Si es la misma con otros modelos, la vista se queda como estaba. */
+  show(models: ItemModel[], kind: Kind, id: string): void {
+    const before = id === this.shownId ? (this.built?.parts ?? []) : [];
     this.clear();
     this.kind = kind;
+    this.shownId = id;
     this.built = buildItem(models);
-    for (const { group } of this.built.parts) this.scene.add(group);
-    this.resetView();
+    this.built.parts.forEach(({ group }, i) => {
+      if (before[i]) group.position.copy(before[i].group.position);
+      if (before[i]) group.quaternion.copy(before[i].group.quaternion);
+      this.scene.add(group);
+    });
+    if (before.length) this.invalidate();
+    else this.resetView();
   }
 
   /** Enseña solo los modelos que cumplan la condición, sin mover la cámara. */
