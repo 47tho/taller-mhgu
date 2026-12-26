@@ -44,7 +44,7 @@ export function halfToFloat(half: number): number {
   return sign * (1 + fraction / 1024) * 2 ** (exponent - 15);
 }
 
-/** Número a medio flotante. Solo se usa para fabricar los modelos de ejemplo. */
+/** Número a medio flotante. */
 export function floatToHalf(value: number): number {
   const sign = value < 0 ? 0x8000 : 0;
   const size = Math.abs(value);
@@ -60,9 +60,14 @@ const crcTable = Uint32Array.from({ length: 256 }, (_, n) => {
   return c;
 });
 
-/** JAMCRC (un CRC-32 sin invertir al final): así nombra MT Framework los materiales y las clases. */
-export function jamCrc(text: string): number {
+function crcOf(length: number, byteAt: (i: number) => number): number {
   let crc = 0xffffffff;
-  for (let i = 0; i < text.length; i++) crc = crcTable[(crc ^ text.charCodeAt(i)) & 255] ^ (crc >>> 8);
-  return crc >>> 0;
+  for (let i = 0; i < length; i++) crc = crcTable[(crc ^ byteAt(i)) & 255] ^ (crc >>> 8);
+  return crc;
 }
+
+/** JAMCRC (un CRC-32 sin invertir al final): así nombra MT Framework los materiales y las clases. */
+export const jamCrc = (text: string): number => crcOf(text.length, (i) => text.charCodeAt(i)) >>> 0;
+
+/** El CRC-32 de toda la vida, el de los PNG. */
+export const crc32 = (bytes: Uint8Array): number => ~crcOf(bytes.length, (i) => bytes[i]) >>> 0;

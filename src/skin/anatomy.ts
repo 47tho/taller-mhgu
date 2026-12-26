@@ -1,5 +1,6 @@
 // De qué piezas sueltas está hecho un modelo. El juego no lo dice, pero se ve en los triángulos: los que comparten
 // vértices son la misma pieza (la hoja, la guarda, un cuerno…).
+import { connect, weld } from '../formats/geometry.ts';
 import type { ItemModel } from '../game/item.ts';
 
 type Point = [number, number, number];
@@ -28,39 +29,6 @@ export interface Anatomy {
 const known = new WeakMap<ItemModel, Anatomy>();
 
 const size = ({ min, max }: { min: Point; max: Point }, axis: number): number => max[axis] - min[axis];
-
-/** Numera los puntos del modelo: los vértices que están en el mismo sitio reciben el mismo número. */
-export function weld(lists: Float32Array[]): { ids: Uint32Array[]; total: number } {
-  const numbers = new Map<string, number>();
-  const ids = lists.map((positions) =>
-    Uint32Array.from({ length: positions.length / 3 }, (_, v) => {
-      const key = `${positions[v * 3]},${positions[v * 3 + 1]},${positions[v * 3 + 2]}`;
-      const id = numbers.get(key) ?? numbers.size;
-      numbers.set(key, id);
-      return id;
-    }),
-  );
-  return { ids, total: numbers.size };
-}
-
-/** Junta los puntos unidos por triángulos. Devuelve, para cada punto, el que representa a su grupo. */
-export function connect(ids: Uint32Array[], total: number, triangles: Uint32Array[]): Uint32Array {
-  const parent = Uint32Array.from({ length: total }, (_, i) => i);
-  const root = (i: number): number => {
-    while (parent[i] !== i) i = parent[i] = parent[parent[i]];
-    return i;
-  };
-  triangles.forEach((list, m) => {
-    for (let t = 0; t < list.length; t += 3) {
-      const [a, b, c] = [ids[m][list[t]], ids[m][list[t + 1]], ids[m][list[t + 2]]];
-      // Los triángulos aplastados solo sirven para seguir la tira: no unen piezas.
-      if (a === b || b === c || a === c) continue;
-      parent[root(a)] = root(b);
-      parent[root(b)] = root(c);
-    }
-  });
-  return parent.map((_, i) => root(i));
-}
 
 const emptyBox = (): { min: Point; max: Point } => ({
   min: [Infinity, Infinity, Infinity],

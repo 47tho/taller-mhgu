@@ -1,25 +1,25 @@
 // Cambia la forma de un modelo sin añadirle ni quitarle nada: mueve sus vértices y esconde los que se le digan. El
 // archivo queda del mismo tamaño y con todo en el mismo sitio.
+import { fitBox, toSteps, writeBox, type Box } from './box.ts';
 import { viewOf } from './bytes.ts';
 import {
-  BONE_MATRIX,
   BONE_RECORD,
-  NORMAL,
   openModel,
-  POSITION_STEPS,
   readNormals,
   readPositions,
   readTriangles,
-  RESTART,
+  VISIBILITY_BOX,
   type MeshRecord,
   type ModelFile,
 } from './model.ts';
+import { RESTART } from './strips.ts';
+import { NORMAL } from './vertex.ts';
 
 /** Una malla del archivo, se dibuje o no. */
 export interface FileMesh {
   index: number;
   positions: Float32Array;
-  /** `null` en las siluetas para la sombra. */
+  /** `null` en las costuras. */
   normals: Float32Array | null;
   triangles: Uint32Array;
 }
@@ -30,9 +30,6 @@ export interface NewShape {
   /** Un 1 por cada vértice que no se debe ver. Cada pieza suelta se esconde entera o nada. */
   hidden: Uint8Array;
 }
-
-/** Cada malla tiene unas cuantas cajas, una por hueso, con las que el juego sabe si se ve en pantalla. */
-const BOX = 144;
 
 /** Lo más que se ha movido un vértice de los que se ven. */
 function farthestMove(before: Float32Array, { positions, hidden }: NewShape): number {
@@ -46,42 +43,8 @@ function farthestMove(before: Float32Array, { positions, hidden }: NewShape): nu
   return farthest;
 }
 
-/** La caja en la que caben todos los vértices visibles. Si siguen cabiendo en la del archivo, es esa. */
-function findBox({ min, extent }: ModelFile, shapes: NewShape[]): { min: number[]; max: number[]; extent: number } | null {
-  const low = [Infinity, Infinity, Infinity];
-  const high = [-Infinity, -Infinity, -Infinity];
-  for (const { positions, hidden } of shapes) {
-    positions.forEach((value, i) => {
-      if (hidden[Math.floor(i / 3)]) return;
-      low[i % 3] = Math.min(low[i % 3], value);
-      high[i % 3] = Math.max(high[i % 3], value);
-    });
-  }
-  const slack = extent / POSITION_STEPS / 2;
-  if (low.every((value, axis) => value >= min[axis] - slack && high[axis] <= min[axis] + extent + slack)) return null;
-  // El juego mide la caja así: de la coordenada más baja a la más alta, sea cual sea su eje.
-  return { min: low, max: high, extent: Math.max(...high) - Math.min(...low) };
-}
-
-/**
- * Pone otra caja. Las matrices inversas llevan dentro la vieja (primero estiran y mueven, y luego pasan al hueso), así que
- * hay que deshacerla y poner la nueva en cada hueso.
- */
-function writeBox(file: ModelFile, view: DataView, box: { min: number[]; max: number[]; extent: number }): void {
-  box.min.forEach((value, axis) => view.setFloat32(80 + 4 * axis, value, true));
-  box.max.forEach((value, axis) => view.setFloat32(96 + 4 * axis, value, true));
-  const ratio = box.extent / file.extent;
-  const shift = box.min.map((value, axis) => (value - file.min[axis]) / file.extent);
-  for (let bone = 0; bone < file.boneCount; bone++) {
-    const at = file.inversesAt + BONE_MATRIX * bone;
-    const cell = (row: number, column: number) => file.view.getFloat32(at + 16 * row + 4 * column, true);
-    for (let column = 0; column < 3; column++) {
-      const moved = shift.reduce((sum, amount, row) => sum + amount * cell(row, column), cell(3, column));
-      for (let row = 0; row < 3; row++) view.setFloat32(at + 16 * row + 4 * column, cell(row, column) * ratio, true);
-      view.setFloat32(at + 48 + 4 * column, moved, true);
-    }
-  }
-}
+const visiblePositions = ({ positions, hidden }: NewShape): Float32Array =>
+  hidden.includes(1) ? positions.filter((_, i) => !hidden[Math.floor(i / 3)]) : positions;
 
 /** Agranda esferas y cajas lo justo para que lo movido no desaparezca al acercarse al borde de la pantalla. */
 function growBounds(file: ModelFile, view: DataView, moves: number[]): void {
@@ -97,7 +60,7 @@ function growBounds(file: ModelFile, view: DataView, moves: number[]): void {
   }
   let at = file.boxesAt;
   file.records.forEach(({ boxCount }, m) => {
-    for (let i = 0; i < boxCount; i++, at += BOX) {
+    for (let i = 0; i < boxCount; i++, at += VISIBILITY_BOX) {
       add(at + 28, moves[m]);
       for (let axis = 0; axis < 3; axis++) {
         add(at + 32 + 4 * axis, -moves[m]);
@@ -108,12 +71,10 @@ function growBounds(file: ModelFile, view: DataView, moves: number[]): void {
   });
 }
 
-function writeVertices(view: DataView, record: MeshRecord, shape: NewShape, min: number[], extent: number): void {
+function writeVertices(view: DataView, record: MeshRecord, shape: NewShape, box: Box): void {
   const { verticesAt, stride } = record;
   shape.positions.forEach((value, i) => {
-    const raw = Math.round(((value - min[i % 3]) / extent) * POSITION_STEPS);
-    const at = verticesAt + stride * Math.floor(i / 3);
-    view.setInt16(at + 2 * (i % 3), Math.min(POSITION_STEPS, Math.max(0, raw)), true);
+    view.setInt16(verticesAt + stride * Math.floor(i / 3) + 2 * (i % 3), toSteps(value, i % 3, box), true);
   });
   shape.normals?.forEach((value, i) => {
     view.setInt8(verticesAt + stride * Math.floor(i / 3) + NORMAL + (i % 3), Math.round(value * 127));
@@ -154,19 +115,18 @@ export function reshapeModel(bytes: Uint8Array, reshape: (mesh: FileMesh) => New
     reshape({
       index: record.index,
       positions: before[i],
-      normals: record.layout ? readNormals(file, record) : null,
+      normals: record.isSeam ? null : readNormals(file, record),
       triangles: readTriangles(file, record),
     }),
   );
 
   const out = bytes.slice();
   const view = viewOf(out);
-  const box = findBox(file, shapes);
-  if (box && Number.isFinite(box.extent)) writeBox(file, view, box);
-  const { min, extent } = box && Number.isFinite(box.extent) ? box : file;
+  const box = fitBox(file, shapes.map(visiblePositions));
+  writeBox(file, view, box);
   growBounds(file, view, shapes.map((shape, i) => farthestMove(before[i], shape)));
   records.forEach((record, i) => {
-    writeVertices(view, record, shapes[i], min, extent);
+    writeVertices(view, record, shapes[i], box);
     if (shapes[i].hidden.includes(1)) hideTriangles(view, record, shapes[i].hidden);
   });
   return out;

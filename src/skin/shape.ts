@@ -1,8 +1,9 @@
 // Los cambios de forma: estirar o engordar un modelo entero o una de sus piezas, y esconder piezas. La misma cuenta sirve
 // para verlo en el visor y para escribirlo en el archivo del juego.
+import { connect, nearestIn, weld } from '../formats/geometry.ts';
 import { reshapeModel, type FileMesh, type NewShape } from '../formats/reshape.ts';
 import type { ItemModel } from '../game/item.ts';
-import { anatomyOf, connect, weld, type Anatomy } from './anatomy.ts';
+import { anatomyOf, type Anatomy } from './anatomy.ts';
 
 /** Todo de -100 a 100, y 0 es como viene del juego. */
 export interface Stretch {
@@ -144,30 +145,6 @@ export function bendModel(model: ItemModel, shape: Shape): BentMesh[] {
 
 // --- El archivo del juego ----------------------------------------------------------------------------------------
 
-/** Busca, para un punto cualquiera, el vértice visible que tiene más cerca. */
-function nearestVertex(model: ItemModel): (positions: Float32Array, v: number) => { mesh: number; vertex: number } {
-  const exact = new Map<string, { mesh: number; vertex: number }>();
-  model.meshes.forEach(({ positions }, mesh) => {
-    for (let vertex = 0; vertex * 3 < positions.length; vertex++) {
-      exact.set(positions.subarray(vertex * 3, vertex * 3 + 3).join(), { mesh, vertex });
-    }
-  });
-  return (from, v) => {
-    const same = exact.get(from.subarray(v * 3, v * 3 + 3).join());
-    if (same) return same;
-    const best = { mesh: 0, vertex: 0 };
-    let closest = Infinity;
-    model.meshes.forEach(({ positions }, mesh) => {
-      for (let i = 0; i < positions.length; i += 3) {
-        const distance =
-          (positions[i] - from[v * 3]) ** 2 + (positions[i + 1] - from[v * 3 + 1]) ** 2 + (positions[i + 2] - from[v * 3 + 2]) ** 2;
-        if (distance < closest) [closest, best.mesh, best.vertex] = [distance, mesh, i / 3];
-      }
-    });
-    return best;
-  };
-}
-
 /** En las siluetas para la sombra, un grupo de triángulos se esconde solo si todo él es de piezas escondidas. */
 function hideGroups(mesh: FileMesh, pieceOf: Uint16Array, hidden: ReadonlySet<number>): Uint8Array {
   const { ids, total } = weld([mesh.positions]);
@@ -181,7 +158,7 @@ function hideGroups(mesh: FileMesh, pieceOf: Uint16Array, hidden: ReadonlySet<nu
 export function writeShape(bytes: Uint8Array, model: ItemModel, shape: Shape): Uint8Array {
   const { pieceOf, facing } = anatomyOf(model);
   const steps = planSteps(model, shape);
-  const nearest = nearestVertex(model);
+  const nearest = nearestIn(model.meshes.map(({ positions }) => positions));
   return reshapeModel(bytes, (mesh) => {
     const drawn = model.meshes.findIndex(({ index }) => index === mesh.index);
     if (drawn >= 0) {
@@ -192,7 +169,7 @@ export function writeShape(bytes: Uint8Array, model: ItemModel, shape: Shape): U
     const pieces = new Uint16Array(count);
     const directions = new Float32Array(count * 3);
     for (let v = 0; v < count; v++) {
-      const { mesh: m, vertex } = nearest(mesh.positions, v);
+      const { mesh: m, vertex } = nearest(mesh.positions[v * 3], mesh.positions[v * 3 + 1], mesh.positions[v * 3 + 2]);
       pieces[v] = pieceOf[m][vertex];
       directions.set(facing[m].subarray(vertex * 3, vertex * 3 + 3), v * 3);
     }

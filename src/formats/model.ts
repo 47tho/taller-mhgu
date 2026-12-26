@@ -1,38 +1,19 @@
 // MOD (versión 212): las mallas 3D. Cabecera con el inicio de cada tabla, una ficha de 48 bytes por malla, los vértices
 // (posición, normal y coordenadas de textura, según su formato) y los triángulos en tiras.
-import { FormatError, halfToFloat, hasMagic, readString, viewOf } from './bytes.ts';
+import { FormatError, hasMagic, readString, viewOf } from './bytes.ts';
+import { RESTART, toTriangles } from './strips.ts';
+import { LAYOUTS, readNormal, readSkin, readUv, type Skin, type VertexLayout } from './vertex.ts';
 
 const VERSION = 212;
 const MATERIAL_NAME = 128;
 export const MESH_RECORD = 48;
 export const BONE_RECORD = 24;
 export const BONE_MATRIX = 64;
-/** Marca de fin de tira en la lista de triángulos. */
-export const RESTART = 0xffff;
-/** Byte del vértice en el que empieza la normal. */
-export const NORMAL = 8;
+/** Cada malla tiene unas cuantas cajas, una por hueso, con las que el juego sabe si se ve en pantalla. */
+export const VISIBILITY_BOX = 144;
 
-/**
- * Formatos de vértice y en qué byte tienen la coordenada de textura (`uv`) y la opacidad (`alpha`). La posición está
- * siempre en 0 y la normal en 8. Los formatos que no salen aquí son siluetas para la sombra: no llevan textura.
- */
-const LAYOUTS: Record<number, { uv: number; alpha?: number }> = {
-  0xa8fab018: { uv: 16 },
-  0xcbf6c01a: { uv: 16, alpha: 23 },
-  0xd877801b: { uv: 16 },
-  0x707fb01c: { uv: 16, alpha: 35 },
-  0xc31f201d: { uv: 16 },
-  0xa013501f: { uv: 16, alpha: 27 },
-  0xb3921020: { uv: 20 },
-  0x1b9a2021: { uv: 20, alpha: 39 },
-  0x14d40022: { uv: 20 },
-  0x64593025: { uv: 20 },
-  0xbb424027: { uv: 24 },
-  0xcbcf702a: { uv: 24 },
-};
-
-/** Primer campo de la ficha: en qué pasadas se dibuja la malla. Sin este bit solo sirve para sombras o para tapar. */
-const DRAWN = 1;
+/** Primer campo de la ficha: en qué pasadas se dibuja la malla. Sin `drawn` no se ve: sirve para sombras o para tapar. */
+const PASS = { drawn: 1, textured: 2, solid: 4 };
 
 export interface Mesh {
   /** Su puesto entre todas las mallas del archivo, contando las que no se dibujan. */
@@ -57,16 +38,24 @@ export interface Model {
 export interface MeshRecord {
   index: number;
   isDrawn: boolean;
+  /** No se ve ni lleva textura: es la forma simplificada de todo su grupo. */
+  isSilhouette: boolean;
+  /** Opaca. No lo son los destellos ni las estelas. */
+  isSolid: boolean;
+  /** Las piezas que el juego enseña y esconde a la vez, como cada modo de un hacha espada. */
+  group: number;
   material: number;
-  /** Dónde tiene cada cosa, o `undefined` si es una silueta para la sombra. */
-  layout: { uv: number; alpha?: number } | undefined;
+  /** Dónde tiene cada cosa, o `undefined` si el formato no se conoce. */
+  layout: VertexLayout | undefined;
+  /** Sin textura: solo sirve para tapar grietas (ver `seams.ts`). */
+  isSeam: boolean;
   count: number;
   stride: number;
   firstVertex: number;
   verticesAt: number;
   indicesAt: number;
   indexCount: number;
-  /** Cuántas cajas de visibilidad tiene (ver `reshape.ts`). */
+  /** Cuántas cajas de visibilidad tiene. */
   boxCount: number;
 }
 
@@ -108,11 +97,18 @@ export function openModel(bytes: Uint8Array): ModelFile {
     const at = meshesAt + MESH_RECORD * index;
     const stride = bytes[at + 10];
     const firstVertex = u32(at + 12);
+    const layout = LAYOUTS[u32(at + 20)] as VertexLayout | undefined;
+    const passes = u16(at);
+    const isSeam = !layout?.uvs.length;
     const record = {
       index,
-      isDrawn: (u16(at) & DRAWN) !== 0,
+      isDrawn: (passes & PASS.drawn) !== 0,
+      isSilhouette: !isSeam && (passes & (PASS.drawn | PASS.textured)) === 0,
+      isSolid: (passes & PASS.solid) !== 0,
+      group: u32(at + 4) & 0xfff,
       material: (u32(at + 4) >>> 12) & 0xfff,
-      layout: LAYOUTS[u32(at + 20)],
+      layout,
+      isSeam,
       count: u16(at + 2),
       stride,
       firstVertex,
@@ -147,39 +143,48 @@ export function readPositions({ view, min, extent }: ModelFile, { count, stride,
   return positions;
 }
 
-export function readNormals({ view }: ModelFile, { count, stride, verticesAt }: MeshRecord): Float32Array {
+export function readNormals({ view }: ModelFile, { count, stride, verticesAt, layout }: MeshRecord): Float32Array {
   const normals = new Float32Array(count * 3);
-  for (let i = 0; i < normals.length; i++) {
-    normals[i] = view.getInt8(verticesAt + stride * Math.floor(i / 3) + NORMAL + (i % 3)) / 127;
-  }
+  if (layout) for (let v = 0; v < count; v++) normals.set(readNormal(view, verticesAt + stride * v, layout), v * 3);
   return normals;
 }
 
-export const readTriangles = ({ view }: ModelFile, { indicesAt, indexCount, firstVertex }: MeshRecord): Uint32Array =>
-  unrollStrips(view, indicesAt, indexCount, firstVertex);
+/** Las tiras de una malla, contando los vértices desde el primero suyo. */
+export function readStrips({ view }: ModelFile, { indicesAt, indexCount, firstVertex }: MeshRecord): Uint16Array {
+  return Uint16Array.from({ length: indexCount }, (_, i) => {
+    const raw = view.getUint16(indicesAt + 2 * i, true);
+    return raw === RESTART ? raw : raw - firstVertex;
+  });
+}
 
-/** Pasa las tiras a triángulos sueltos. En una tira, uno de cada dos triángulos va al revés. */
-function unrollStrips(view: DataView, at: number, count: number, firstVertex: number): Uint32Array {
-  const out: number[] = [];
-  let a = -1;
-  let b = -1;
-  let flip = false;
-  for (let i = 0; i < count; i++) {
-    const raw = view.getUint16(at + 2 * i, true);
-    if (raw === RESTART) {
-      a = b = -1;
-      flip = false;
-      continue;
-    }
-    const c = raw - firstVertex;
-    if (a >= 0 && b >= 0) {
-      if (a !== b && b !== c && a !== c) out.push(...(flip ? [b, a, c] : [a, b, c]));
-      flip = !flip;
-    }
-    a = b;
-    b = c;
-  }
-  return Uint32Array.from(out);
+export const readTriangles = (file: ModelFile, record: MeshRecord): Uint32Array => toTriangles(readStrips(file, record));
+
+function readUvs({ view }: ModelFile, { layout, count, stride, verticesAt }: MeshRecord): Float32Array {
+  const uvs = new Float32Array(count * 2);
+  if (layout?.uvs.length) for (let v = 0; v < count; v++) uvs.set(readUv(view, verticesAt + stride * v + layout.uvs[0]), v * 2);
+  return uvs;
+}
+
+/** Todo lo que hace falta para volver a escribir una malla. */
+export interface MeshData {
+  positions: Float32Array;
+  normals: Float32Array;
+  uvs: Float32Array;
+  skin: Skin;
+  triangles: Uint32Array;
+}
+
+/** Lee una malla entera. Las costuras no tienen coordenadas de textura: salen a cero. */
+export function readMeshData(file: ModelFile, record: MeshRecord): MeshData {
+  const { layout, count, stride, verticesAt } = record;
+  if (!layout) throw new FormatError('El modelo tiene una malla en un formato desconocido.');
+  return {
+    positions: readPositions(file, record),
+    normals: readNormals(file, record),
+    uvs: readUvs(file, record),
+    skin: readSkin(file.view, verticesAt, stride, count, layout),
+    triangles: readTriangles(file, record),
+  };
 }
 
 /** Lee un modelo. Devuelve solo las mallas que el juego dibuja con textura. */
@@ -189,22 +194,16 @@ export function readModel(bytes: Uint8Array): Model {
   const meshes: Mesh[] = [];
   for (const record of records) {
     const { index, layout, count, stride, material } = record;
-    if (!layout || !record.isDrawn) continue;
-    const uvs = new Float32Array(count * 2);
-    const alphas = layout.alpha === undefined ? null : new Float32Array(count);
-    for (let v = 0; v < count; v++) {
-      const at = record.verticesAt + stride * v;
-      uvs[v * 2] = halfToFloat(view.getUint16(at + layout.uv, true));
-      uvs[v * 2 + 1] = halfToFloat(view.getUint16(at + layout.uv + 2, true));
-      if (alphas) alphas[v] = bytes[at + layout.alpha!] / 255;
-    }
+    if (!record.isDrawn || !layout || record.isSeam) continue;
+    const { alpha } = layout;
     meshes.push({
       index,
       material,
       positions: readPositions(file, record),
       normals: readNormals(file, record),
-      uvs,
-      alphas,
+      uvs: readUvs(file, record),
+      alphas:
+        alpha === undefined ? null : Float32Array.from({ length: count }, (_, v) => bytes[record.verticesAt + stride * v + alpha] / 255),
       triangles: readTriangles(file, record),
     });
   }
