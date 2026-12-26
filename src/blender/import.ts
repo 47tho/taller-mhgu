@@ -98,7 +98,7 @@ export function fromBlender(bytes: Uint8Array, models: CurrentModel[]): FromBlen
     const other = pieces.find(({ tag }) => tag)?.tag;
     throw new FormatError(
       other
-        ? `Este archivo es de otra pieza («${other.file}»). Ábrela en la lista antes de ponerlo.`
+        ? `Este archivo es de otra pieza o del otro cuerpo («${other.file}»). Elígelo antes de ponerlo.`
         : 'En este archivo no hay ninguna pieza del taller. Descarga primero el modelo y trabaja sobre él.',
     );
   }

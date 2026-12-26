@@ -16,6 +16,7 @@ Un editor web para cambiarles los colores y la forma a las armas y armaduras de 
 - **Parte de lo que ya llevas puesto.** Si tienes mods, empieza por la textura que el juego usa de verdad; por ejemplo, la de un pack HD.
 - **Enseña las armaduras teñidas, como en el juego.** El juego les pone un pigmento encima. Aquí ves el de fábrica, pruebas los doce del menú o cualquier otro y, si quieres que se vean siempre tus colores, haces que el juego no la tiña.
 - **Cambia la forma.** Alarga una hoja, agranda un escudo, engorda unas hombreras u oculta una capa. Puedes hacerlo con la parte entera o pulsar en el modelo y cambiar solo una de sus piezas.
+- **Va y vuelve de Blender.** Descargas el modelo con sus texturas y su esqueleto, le añades o le quitas lo que quieras y lo vuelves a poner. El taller rehace el archivo del juego.
 - **Acepta tu propio dibujo.** Descargas la textura, la pintas en el programa que quieras y la vuelves a poner.
 - **Crea mods pequeños.** Llevan solo lo que has cambiado, así que conviven con otros mods y no reparten el resto del juego.
 
@@ -70,7 +71,7 @@ Con cada cambio, GitHub [pasa las pruebas y publica la web](.github/workflows/we
 
 ## Estado
 
-Es la versión 0.3 ([cambios](CHANGELOG.md)). Está probado con MHGU 1.4.0 y MHGURecomp 0.23.5, en Edge. Firefox y Safari no dejan abrir una carpeta de la misma forma; para ellos hay un modo alternativo, todavía sin probar en esos navegadores.
+Es la versión 0.3 ([cambios](CHANGELOG.md)), más el apartado de Blender, que todavía no se ha probado dentro del juego. Está probado con MHGU 1.4.0 y MHGURecomp 0.23.5, en Edge. Firefox y Safari no dejan abrir una carpeta de la misma forma; para ellos hay un modo alternativo, todavía sin probar en esos navegadores.
 
 Los modelos con la forma cambiada se han probado dentro del juego con una espada y escudo y dos armaduras, solo con el cuerpo de hombre y fuera de las cacerías. El juego los carga y siguen bien al cuerpo; una de las armaduras, comparada lado a lado, se ve igual que en el taller. No se sabe si un arma más larga llega más lejos al golpear; lo normal es que solo cambie el aspecto.
 

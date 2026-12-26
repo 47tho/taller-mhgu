@@ -45,6 +45,7 @@ Todo el programa es este recorrido. Si sabes en qué paso está lo que quieres t
 | Los grises, los márgenes o el tamaño de la letra | `src/styles/tokens.css` |
 | Los textos de la pantalla | El componente que los enseña, en `src/components` |
 | Los controles de «Todos los colores a la vez» | `src/components/AdjustAll.tsx` y `src/skin/color.ts` |
+| Lo que va y viene de Blender | `src/blender/export.ts` y `src/blender/import.ts`. El archivo del juego lo rehace `src/formats/rebuild.ts` |
 | Los controles de la forma | `CONTROLS`, en `src/components/ShapePanel.tsx`, y `toStep`, en `src/skin/shape.ts` |
 | Cuánto se puede agrandar | `factorOf`, en `src/skin/shape.ts` |
 | Cuántos colores tiene la paleta | `MAX_TONES`, en `src/skin/palette.ts` |
@@ -116,8 +117,9 @@ Guarda y mira el taller: el control ya está, y con él deshacer, rehacer y el m
 - **La transparencia no es transparencia.** En casi todas las piezas, ese canal de la textura guarda el brillo del metal. Por eso se conserva siempre tal cual, y por eso el PNG que descargas sale opaco.
 - **En una armadura, lo que ves no es solo la textura.** El juego multiplica algunas partes por el pigmento (`src/game/pigments.ts`), y el visor hace lo mismo. La textura que se guarda en el mod es siempre la de debajo, sin teñir.
 - **El visor no dibuja los reflejos.** Las partes que brillan mucho, como las mangas de Yukumo, se ven más oscuras en el taller que en el juego. El color que se guarda es el correcto.
-- **Los cambios no se modifican, se sustituyen.** `Edits` son tres listas que nunca se tocan, la de texturas cambiadas, la de piezas sin pigmento y la de modelos con otra forma: cada acción crea otras. Gracias a eso, deshacer es volver a las anteriores y React sabe qué ha cambiado.
+- **Los cambios no se modifican, se sustituyen.** `Edits` son cuatro listas que nunca se tocan, la de texturas cambiadas, la de piezas sin pigmento, la de modelos con otra forma y la de modelos de Blender: cada acción crea otras. Gracias a eso, deshacer es volver a las anteriores y React sabe qué ha cambiado.
 - **La forma se calcula una sola vez para todo.** El visor y el archivo usan la misma cuenta (`bend`, en `src/skin/shape.ts`). Si añades un control ahí, el mod ya lo lleva.
+- **De Blender vuelven los nombres, y poco más.** Cada pieza se reconoce por lo que lleva entre corchetes su material, como `[one150:3]`: el archivo y su puesto en él. Por eso lo nuevo tiene que usar uno de esos materiales. Lo que vuelve igual no se toca: conserva los bytes del juego.
 - **Cada pieza crece desde su sitio.** La hoja se alarga desde la guarda y no desde su centro, porque el punto que no se mueve es el más cercano a la mano. En una armadura, el más cercano al centro de esa parte.
 - **La interfaz es gris a propósito.** El ojo juzga un color por los que tiene al lado. Con un marco azul, elegirías mal los naranjas.
 - **La lista solo dibuja las filas que se ven** (`src/app/use-visible-rows.ts`). Con las dos mil a la vez, cada movimiento de un control las repasaba todas y la pantalla iba a tirones.
@@ -133,4 +135,4 @@ De la más corta a la más larga.
 4. **Ponerle cabeza al cazador.** Con un casco abierto se ve el cuello vacío. La cara y el pelo están en `arc/player/com/m/m_face000.arc` y `m_hair000.arc`, y `src/formats/model.ts` ya los lee. El pelo viene por mechones: los 12 bits bajos de la posición 4 de cada malla dicen a cuál pertenece. Falta averiguar cuáles esconde cada casco; la pista es la posición 120 de su ficha en `armorSeriesData`.
 5. **Equipos con permisos.** Cuentas, equipos y papeles: quien administra invita y borra, quien edita crea skins y quien mira solo las descarga. Con Supabase bastan tres tablas (`teams`, `members` con el papel de cada persona y `skins`) y reglas de acceso por fila que comprueben el equipo y el papel. Al servidor sube solo la receta, nunca texturas del juego: cada persona la aplica sobre su propia copia.
 6. **Editar los textos del juego.** `src/formats/text.ts` ya los lee. Falta escribirlos conservando el resto del archivo.
-7. **Modelos hechos en Blender.** `src/formats/model.ts` ya los lee y `src/formats/reshape.ts` mueve sus vértices, pero sin añadir ninguno. Falta importar un glTF y escribir mallas nuevas. Empieza por las armas: casi todo en ellas cuelga de un solo hueso. En las armaduras, cada vértice tiene que decir además a qué huesos sigue.
+7. **Traer también las texturas de Blender.** `src/blender/import.ts` lee solo las mallas. Las imágenes vienen en el mismo .glb: falta sacarlas y ponerlas como dibujo propio.

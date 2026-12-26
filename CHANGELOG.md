@@ -1,5 +1,9 @@
 # Cambios
 
+## Sin publicar
+
+- Nuevo apartado «Blender» en «Forma»: descarga el modelo con sus texturas y su esqueleto, cámbialo en Blender y vuelve a ponerlo.
+
 ## 0.3.0 (25 de diciembre de 2026)
 
 - Nuevo modo «Forma»: cambia el tamaño, las medidas y el volumen de cada parte, o de una sola pieza que elijas en el modelo.
