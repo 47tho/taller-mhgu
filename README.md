@@ -1,6 +1,6 @@
 # Taller de skins para MHGU
 
-Un editor web para cambiarles los colores a las armas y armaduras de *Monster Hunter Generations Ultimate*. Abres la carpeta de tu juego, eliges una pieza, la ves en 3D, la pintas y descargas un mod listo para usar.
+Un editor web para cambiarles los colores y la forma a las armas y armaduras de *Monster Hunter Generations Ultimate*. Abres la carpeta de tu juego, eliges una pieza, la ves en 3D, la retocas y descargas un mod listo para usar.
 
 **[Abrir el taller](https://47tho.github.io/taller-mhgu/)**: funciona en el navegador, sin instalar nada.
 
@@ -15,6 +15,7 @@ Un editor web para cambiarles los colores a las armas y armaduras de *Monster Hu
 - **Sabe de qué colores está hecha cada pieza.** Mira la superficie del modelo, saca una paleta de hasta cinco colores y deja cambiar cada uno por separado, sin perder las luces, las sombras ni las vetas pintadas.
 - **Parte de lo que ya llevas puesto.** Si tienes mods, empieza por la textura que el juego usa de verdad; por ejemplo, la de un pack HD.
 - **Enseña las armaduras teñidas, como en el juego.** El juego les pone un pigmento encima. Aquí ves el de fábrica, pruebas los doce del menú o cualquier otro y, si quieres que se vean siempre tus colores, haces que el juego no la tiña.
+- **Cambia la forma.** Alarga una hoja, agranda un escudo, engorda unas hombreras u oculta una capa. Puedes hacerlo con la parte entera o pulsar en el modelo y cambiar solo una de sus piezas.
 - **Acepta tu propio dibujo.** Descargas la textura, la pintas en el programa que quieras y la vuelves a poner.
 - **Crea mods pequeños.** Llevan solo lo que has cambiado, así que conviven con otros mods y no reparten el resto del juego.
 
@@ -41,6 +42,12 @@ npm run dev
 
 Si PowerShell responde que la ejecución de scripts está deshabilitada, escribe `npm.cmd` en lugar de `npm`. Después, abre <http://localhost:5173>.
 
+## Cambiar la forma
+
+<img src="docs/captura-forma.png" alt="El modo «Forma» con la espada de ejemplo: la hoja se ha alargado y ensanchado, y un contorno discontinuo marca que es la pieza elegida." />
+
+El juego guarda cada modelo de una vez, sin decir qué es la hoja y qué la guarda. El taller lo averigua mirando qué triángulos se tocan, y así deja elegir cada pieza con un clic. Los retoques mueven los puntos que ya existen, sin añadir ninguno, y las sombras los siguen.
+
 ## Cómo está hecho
 
 TypeScript, React y three.js. No hay servidor: todo ocurre en la página.
@@ -49,7 +56,7 @@ TypeScript, React y three.js. No hay servidor: todo ocurre en la página.
 | --- | --- |
 | `src/formats` | Leer y escribir los formatos del juego: archivos `.arc`, texturas, modelos, materiales y textos. |
 | `src/game` | Dónde está cada cosa: el catálogo, qué mods están activos y cómo se abre una pieza. |
-| `src/skin` | La paleta, el cambio de color, deshacer y rehacer, y la creación del mod. |
+| `src/skin` | La paleta, el cambio de color y de forma, deshacer y rehacer, y la creación del mod. |
 | `src/viewer` | El visor 3D y las miniaturas. |
 | `src/app`, `src/components` | La pantalla. |
 | `src/demo` | El equipo de ejemplo, que se fabrica en memoria con los mismos formatos que el juego. |
@@ -63,7 +70,9 @@ Con cada cambio, GitHub [pasa las pruebas y publica la web](.github/workflows/we
 
 ## Estado
 
-Es la versión 0.2 ([cambios](CHANGELOG.md)). Está probado con MHGU 1.4.0 y MHGURecomp 0.23.5, en Edge. Firefox y Safari no dejan abrir una carpeta de la misma forma; para ellos hay un modo alternativo, todavía sin probar en esos navegadores.
+Es la versión 0.3 ([cambios](CHANGELOG.md)). Está probado con MHGU 1.4.0 y MHGURecomp 0.23.5, en Edge. Firefox y Safari no dejan abrir una carpeta de la misma forma; para ellos hay un modo alternativo, todavía sin probar en esos navegadores.
+
+Los modelos con la forma cambiada todavía no se han probado dentro del juego: se comprueba que los archivos están bien escritos. Tampoco se sabe si un arma más larga llega más lejos al golpear; lo normal es que solo cambie el aspecto.
 
 El visor no enseña la cabeza del cazador ni los reflejos: las partes muy brillantes se ven más oscuras que en el juego.
 
@@ -71,7 +80,7 @@ El visor no enseña la cabeza del cazador ni los reflejos: las partes muy brilla
 
 Proyecto de aficionados, sin relación con Capcom. *Monster Hunter* es una marca de Capcom. Aquí no hay ningún archivo del juego: necesitas tu propia copia.
 
-Si tu skin parte de las texturas de otro mod, el taller te lo dice al crearla. Pide permiso a su autor antes de publicarla.
+Si tu skin parte de las texturas de otro mod, el taller te lo dice al crearla. Pide permiso a su autor antes de publicarla. Un modelo con la forma cambiada sigue siendo de Capcom: también te lo recuerda.
 
 El código tiene licencia [MIT](LICENSE). La letra es [Archivo](https://github.com/Omnibus-Type/Archivo), con licencia OFL.
 

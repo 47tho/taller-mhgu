@@ -110,7 +110,10 @@ Código: `src/formats/model.ts`.
 | 48 | u32 | Dónde empiezan las mallas: fichas de 48 bytes |
 | 52 | u32 | Dónde empiezan los vértices |
 | 56 | u32 | Dónde empiezan los índices (u16) |
+| 64 | 4 f32 | Esfera que envuelve el modelo: centro y radio |
 | 80 | 3 f32 | Esquina mínima de la caja que envuelve el modelo |
+| 96 | 3 f32 | Esquina máxima |
+| 128 | u32 | Cuántas cajas de visibilidad hay en total |
 
 Cada malla:
 
@@ -125,12 +128,22 @@ Cada malla:
 | 20 | u32 | Formato del vértice |
 | 24 | u32 | Primer índice |
 | 28 | u32 | Cuántos índices |
+| 37 | u8 | Cuántas cajas de visibilidad tiene |
 
 En cada vértice, la posición son tres enteros de 16 bits al principio y la normal, tres de 8 bits en la posición 8. Las coordenadas de textura son dos números de 16 bits en coma flotante, y su sitio depende del formato: está en la tabla `LAYOUTS` del código.
 
 Las posiciones van de 0 a 32767. Para tenerlas a su tamaño se multiplican por una escala y se les suma la esquina mínima. La escala es la longitud de la primera fila de la matriz inversa del primer hueso, dividida entre 32767. Las matrices inversas van detrás de los huesos (24 bytes cada uno) y de sus matrices normales (64 bytes cada una).
 
 Los triángulos van en tiras, y `ffff` marca dónde acaba una.
+
+### Cambiar la forma
+
+Código: `src/formats/reshape.ts` y `src/skin/shape.ts`. Comprobado con los 7.624 modelos de armas y armaduras.
+
+- **La caja se puede cambiar.** La escala es la coordenada más alta de la caja menos la más baja, contando los tres ejes juntos. Para que quepa un modelo más grande hay que escribir la caja nueva y rehacer la matriz inversa de cada hueso, que lleva la vieja dentro: las tres primeras filas se multiplican por `escala nueva / escala vieja`, y a la cuarta se le suma lo que se ha movido la esquina.
+- **Las cajas de visibilidad** van entre las fichas de las mallas y los vértices, en el mismo orden que las mallas. Ocupan 144 bytes: el hueso (u32 en 0), una esfera (16), las esquinas mínima y máxima (32 y 48), una matriz (64) y medio tamaño (128). El taller las agranda tanto como se haya movido el vértice que más se aleja.
+- **Hay mallas que no se ven.** Sirven para la sombra y para tapar lo de detrás, y sus vértices suelen coincidir con los de las visibles. Tienen que moverse con ellas.
+- **Esconder sin borrar.** Un triángulo con dos vértices iguales no se dibuja. Repitiendo un índice vecino, la tira mide lo mismo y los demás triángulos siguen mirando al mismo lado.
 
 ## GMD: textos
 

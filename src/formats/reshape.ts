@@ -85,7 +85,9 @@ function writeBox(file: ModelFile, view: DataView, box: { min: number[]; max: nu
 
 /** Agranda esferas y cajas lo justo para que lo movido no desaparezca al acercarse al borde de la pantalla. */
 function growBounds(file: ModelFile, view: DataView, moves: number[]): void {
-  const add = (at: number, amount: number) => view.setFloat32(at, view.getFloat32(at, true) + amount, true);
+  const add = (at: number, amount: number) => {
+    if (amount) view.setFloat32(at, view.getFloat32(at, true) + amount, true);
+  };
   const farthest = Math.max(...moves);
   add(76, farthest);
   for (let bone = 0; bone < file.boneCount; bone++) {

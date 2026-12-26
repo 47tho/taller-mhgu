@@ -6,6 +6,8 @@ import { unzipSync } from 'fflate';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readArc, unpack } from '../src/formats/arc.ts';
 import { readMaterials } from '../src/formats/materials.ts';
+import { openModel, readModel } from '../src/formats/model.ts';
+import { reshapeModel } from '../src/formats/reshape.ts';
 import { decodeTexture, readTextureInfo } from '../src/formats/texture.ts';
 import { CATEGORIES, loadCatalog, type CatalogItem, type Sex } from '../src/game/catalog.ts';
 import { loadItem, type OpenArc } from '../src/game/item.ts';
@@ -13,10 +15,12 @@ import { findLayout } from '../src/game/layout.ts';
 import { listMods, openActiveArc } from '../src/game/mods.ts';
 import { PIGMENTS, readColors } from '../src/game/pigments.ts';
 import type { GameSource } from '../src/game/source.ts';
+import { anatomyOf } from '../src/skin/anatomy.ts';
 import { bake } from '../src/skin/bake.ts';
 import { applyAction, NO_EDITS } from '../src/skin/edits.ts';
 import { buildMod } from '../src/skin/export.ts';
 import { findPalette } from '../src/skin/palette.ts';
+import { bendModel, NO_STRETCH, writeShape, type Shape } from '../src/skin/shape.ts';
 import { alphaOf, colorError } from './helpers.ts';
 
 const folder = process.env.MHGU_DIR;
@@ -72,6 +76,34 @@ describe.skipIf(!folder)('tu juego', () => {
       expect(readTextureInfo(unpack(entry))).toEqual(readTextureInfo(unpack(edit.texture.entry)));
       expect(colorError(result, bake(edit))).toBeLessThan(8);
       expect(alphaOf(result)).toEqual(alphaOf(edit.texture.picture));
+    }
+  });
+
+  it.each(CATEGORIES)('$name: la forma cambiada se escribe y se vuelve a leer', async ({ id: category }) => {
+    const items = catalog.filter((item) => item.category === category);
+    const { models } = await loadItem(items[items.length >> 1], openArc);
+    for (const model of models) {
+      const file = unpack(model.entry);
+      expect(reshapeModel(file, (mesh) => ({ ...mesh, hidden: new Uint8Array(mesh.positions.length / 3) }))).toEqual(file);
+
+      const last = anatomyOf(model).pieces.length - 1;
+      const shape: Shape = {
+        whole: { size: 80, length: 100, width: -50, depth: 20, volume: 60 },
+        pieces: new Map([[0, { ...NO_STRETCH, length: 60 }]]),
+        hidden: new Set(last ? [last] : []),
+      };
+      const written = writeShape(file, model, shape);
+      expect(written).toHaveLength(file.length);
+      const step = openModel(written).extent / 32767;
+      const { meshes } = readModel(written);
+      bendModel(model, shape).forEach(({ positions, triangles }, m) => {
+        const errors = [...new Set(triangles)].flatMap((v) =>
+          [0, 1, 2].map((axis) => Math.abs(meshes[m].positions[v * 3 + axis] - positions[v * 3 + axis])),
+        );
+        expect(Math.max(0, ...errors)).toBeLessThan(step);
+        const seen = new Set(meshes[m].triangles);
+        expect([...new Set(triangles)].every((v) => seen.has(v))).toBe(true);
+      });
     }
   });
 
