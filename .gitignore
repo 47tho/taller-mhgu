@@ -1,0 +1,7 @@
+node_modules
+dist
+*.local
+.DS_Store
+# Nunca subas archivos del juego ni mods de otras personas
+*.arc
+*.zip

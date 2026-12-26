@@ -1,0 +1,37 @@
+.mod-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.mod-bar p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.mod-bar .button--primary {
+  grid-column: 1 / -1;
+}
+
+/* En el móvil el sitio es para los controles: todo en una fila. */
+@media (max-width: 767px) {
+  .mod-bar {
+    grid-template-columns: auto auto 1fr;
+    padding-block: var(--space-2);
+  }
+
+  .mod-bar .button {
+    padding-inline: var(--space-2);
+  }
+
+  .mod-bar p {
+    display: none;
+  }
+
+  .mod-bar .button--primary {
+    grid-column: auto;
+  }
+}

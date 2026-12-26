@@ -1,0 +1,37 @@
+/*
+ * Todo el taller es gris neutro a propósito: el ojo juzga un color por lo que tiene alrededor, y con un marco azul o
+ * naranja la skin se vería de otro tono. El único color de la pantalla es el de la pieza abierta.
+ */
+:root {
+  color-scheme: light dark;
+
+  --panel: light-dark(#ececec, #232323);
+  --field: light-dark(#ffffff, #303030);
+  --hover: light-dark(#dedede, #313131);
+  --ink: light-dark(#161616, #f0f0f0);
+  --ink-soft: light-dark(#565656, #b4b4b4);
+  /* Texto de los botones apagados. */
+  --ink-off: light-dark(#868686, #808080);
+  --line: light-dark(#cbcbcb, #3f3f3f);
+  /* Bordes de los controles: contraste de 3 a 1 con el panel. */
+  --line-strong: light-dark(#828282, #747474);
+
+  --stage: light-dark(#a6a6a6, #505050);
+  --on-stage: light-dark(#111111, #f7f7f7);
+  --on-stage-soft: light-dark(#2b2b2b, #d6d6d6);
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+
+  --text-small: 0.8125rem;
+  --text-body: 0.875rem;
+  --text-title: 1.125rem;
+  --text-large: clamp(1.25rem, 1rem + 1.4vw, 2rem);
+
+  --radius: 4px;
+  /* Ancho de la barra de desplazamiento fina. */
+  --scrollbar: 11px;
+}

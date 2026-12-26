@@ -1,0 +1,129 @@
+.library {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+}
+
+.library__filters {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) var(--space-3);
+}
+
+.library__frame {
+  position: relative;
+  min-height: 0;
+}
+
+.library__list {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Solo existen las filas que se ven, cada una colocada en su sitio. */
+.library__rows {
+  position: relative;
+}
+
+.library__list:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.library__heading {
+  position: absolute;
+  inset-inline: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 36px;
+  padding: 0 var(--space-4);
+  background: var(--panel);
+  font-weight: 650;
+}
+
+/* El tipo de lo que se está viendo, fijo arriba. Deja libre la barra de desplazamiento. */
+.library__heading--top {
+  z-index: 1;
+  right: var(--scrollbar);
+}
+
+.library__heading span {
+  color: var(--ink-soft);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.library__row {
+  position: absolute;
+  inset-inline: 0;
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: center;
+  height: 64px;
+  padding: 0 var(--space-4);
+  cursor: pointer;
+}
+
+.library__row:hover {
+  background: var(--hover);
+}
+
+.library__row[aria-selected='true'] {
+  background: var(--ink);
+  color: var(--panel);
+}
+
+.library__thumbnail {
+  height: 56px;
+  background: var(--stage);
+}
+
+.library__thumbnail img {
+  display: block;
+  width: 84px;
+  height: 56px;
+}
+
+.library__names {
+  display: grid;
+}
+
+.library__names strong {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 550;
+  line-height: 1.25;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.library__names small {
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-stretch: 90%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.library__row[aria-selected='true'] small {
+  color: inherit;
+}
+
+.library__changed::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: var(--space-1);
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: middle;
+}
+
+.library__empty {
+  padding: 0 var(--space-4);
+  color: var(--ink-soft);
+}

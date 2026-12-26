@@ -1,0 +1,84 @@
+/* Móvil: el visor arriba y los controles debajo, cada uno con su propio desplazamiento. */
+.app {
+  display: grid;
+  grid-template: auto minmax(0, 44dvh) minmax(0, 1fr) / minmax(0, 1fr);
+  grid-template-areas: 'bar' 'stage' 'panel';
+  height: 100dvh;
+}
+
+.app__bar {
+  grid-area: bar;
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-2) var(--space-4);
+}
+
+.app__bar h1 {
+  font-size: var(--text-title);
+  font-stretch: 118%;
+  font-weight: 750;
+  line-height: 1.15;
+}
+
+.app__bar small {
+  display: block;
+  color: var(--ink-soft);
+  font-size: var(--text-small);
+  font-stretch: 100%;
+  font-weight: 400;
+}
+
+@media (max-width: 359px) {
+  .app__bar small {
+    display: none;
+  }
+}
+
+.app__panel {
+  grid-area: panel;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+}
+
+.app__controls {
+  display: grid;
+  gap: var(--space-5);
+  align-content: start;
+  /* Para que los textos ocultos de dentro se desplacen con el panel y no alarguen la página. */
+  position: relative;
+  padding: var(--space-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.app__controls > .button {
+  justify-self: start;
+}
+
+@media (min-width: 768px) {
+  .app {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 340px;
+    grid-template-areas: 'bar bar' 'stage panel';
+  }
+}
+
+@media (min-width: 1100px) {
+  .app {
+    grid-template: auto minmax(0, 1fr) / 320px minmax(0, 1fr) 348px;
+    grid-template-areas: 'bar stage panel' 'library stage panel';
+  }
+
+  .app__bar {
+    padding-block: var(--space-4) var(--space-3);
+  }
+
+  .app__library {
+    grid-area: library;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    min-height: 0;
+  }
+}

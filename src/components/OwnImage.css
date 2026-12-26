@@ -1,0 +1,20 @@
+.own-image {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.own-image__preview {
+  width: 100%;
+  height: auto;
+  max-height: 224px;
+  object-fit: contain;
+  object-position: top;
+}
+
+.own-image__actions {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}

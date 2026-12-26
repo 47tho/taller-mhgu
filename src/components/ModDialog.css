@@ -1,0 +1,70 @@
+.dialog {
+  width: min(100vw - 2 * var(--space-4), 480px);
+  max-height: calc(100dvh - 2 * var(--space-4));
+  padding: var(--space-5);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 0.55);
+}
+
+.mod-dialog form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.mod-dialog h2 {
+  font-size: var(--text-large);
+  font-stretch: 118%;
+  font-weight: 750;
+}
+
+.mod-dialog__fields {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.mod-dialog__fields .field + label {
+  margin-top: var(--space-2);
+}
+
+.mod-dialog__items {
+  max-height: 200px;
+  margin: calc(-1 * var(--space-2)) 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.mod-dialog__items li {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+  padding-block: var(--space-1);
+}
+
+.mod-dialog__items small {
+  color: var(--ink-soft);
+}
+
+.mod-dialog__done {
+  padding: var(--space-3);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+}
+
+.mod-dialog__done p {
+  margin: var(--space-1) 0 0;
+}
+
+.mod-dialog__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}

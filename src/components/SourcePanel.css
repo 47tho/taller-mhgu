@@ -1,0 +1,32 @@
+.source {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.source p {
+  margin: 0;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.source strong {
+  color: var(--ink);
+  font-weight: 550;
+}
+
+.source .error {
+  color: var(--ink);
+}
+
+.source__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.source--invite {
+  padding-block: var(--space-4);
+}

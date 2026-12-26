@@ -1,0 +1,57 @@
+.palette__bar {
+  display: flex;
+  gap: 2px;
+  height: 72px;
+  padding-bottom: var(--space-2);
+}
+
+.swatch {
+  position: relative;
+  flex-basis: 40px;
+  min-width: 40px;
+  cursor: pointer;
+}
+
+.swatch input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.swatch__now,
+.swatch__before {
+  position: absolute;
+  inset: 0;
+}
+
+/* El color del juego se queda asomando por arriba, para comparar. */
+.swatch__before {
+  bottom: auto;
+  height: 16px;
+}
+
+/* La marca del elegido va por fuera: dentro no se vería igual en una muestra clara que en una oscura. */
+.swatch::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 calc(-1 * var(--space-2));
+  height: 4px;
+}
+
+.swatch:hover::after {
+  background: var(--line-strong);
+}
+
+.swatch:has(:checked)::after {
+  background: var(--ink);
+}
+
+.swatch:has(:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}

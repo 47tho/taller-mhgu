@@ -1,0 +1,40 @@
+.tone-picker {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.tone-picker__head {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.tone-picker__head small {
+  color: var(--ink-soft);
+  font-size: inherit;
+  font-weight: 400;
+}
+
+.tone-picker input[type='color'] {
+  width: 56px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: none;
+  cursor: pointer;
+}
+
+.tone-picker input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 3px;
+}
+
+.tone-picker input[type='color']::-webkit-color-swatch {
+  border: 0;
+  border-radius: 2px;
+}
+
+.tone-picker .button {
+  justify-self: start;
+}

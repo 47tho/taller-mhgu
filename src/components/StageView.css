@@ -1,0 +1,130 @@
+.stage {
+  position: relative;
+  grid-area: stage;
+  overflow: hidden;
+  background: var(--stage);
+  color: var(--on-stage);
+}
+
+.stage__canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--stage);
+  cursor: grab;
+  touch-action: none;
+}
+
+.stage__canvas:active {
+  cursor: grabbing;
+}
+
+.stage__canvas:focus-visible {
+  outline: 2px solid var(--on-stage);
+  outline-offset: -4px;
+}
+
+/* Los textos van encima del visor, pero dejan pasar el ratón para poder girar desde cualquier punto. */
+.stage__title,
+.stage__help,
+.stage__notice,
+.stage__message {
+  position: absolute;
+  margin: 0;
+  pointer-events: none;
+}
+
+.stage__title {
+  inset: var(--space-3) var(--space-3) auto;
+  max-width: 60ch;
+}
+
+.stage__title h2 {
+  font-size: var(--text-large);
+  font-stretch: 118%;
+  font-weight: 750;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+.stage__title p {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: var(--space-1) 0 0;
+  color: var(--on-stage-soft);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.stage__tools {
+  position: absolute;
+  inset: auto var(--space-3) var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+@media (max-width: 767px) {
+  .stage__tools,
+  .stage__tools .choice__options {
+    gap: var(--space-1);
+  }
+
+  .stage__tools .button,
+  .stage__tools .choice__option {
+    padding-inline: var(--space-2);
+  }
+}
+
+.stage__help {
+  display: none;
+  color: var(--on-stage-soft);
+}
+
+.stage__notice {
+  inset: auto var(--space-3) calc(var(--space-3) + 44px);
+}
+
+.stage__message {
+  inset: 50% var(--space-4) auto;
+  translate: 0 -50%;
+  justify-self: center;
+  max-width: 44ch;
+  text-align: center;
+}
+
+/* Casi todas las piezas se abren en un instante: el aviso solo sale si tarda. */
+.stage__message--late {
+  animation: appear 0s 300ms both;
+}
+
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
+}
+
+@media (min-width: 768px) {
+  .stage__title {
+    inset: var(--space-5) var(--space-5) auto;
+  }
+
+  .stage__tools {
+    inset: auto var(--space-5) var(--space-5);
+  }
+
+  .stage__notice {
+    inset: auto var(--space-5) calc(var(--space-5) + 44px);
+  }
+}
+
+@media (min-width: 1100px) and (hover: hover) {
+  .stage__help {
+    display: block;
+    inset: auto var(--space-5) var(--space-5) auto;
+    max-width: 36ch;
+    text-align: right;
+  }
+}

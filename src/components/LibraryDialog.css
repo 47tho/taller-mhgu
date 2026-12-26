@@ -1,0 +1,29 @@
+.library-dialog {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.library-dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.library-dialog > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+}
+
+@media (min-width: 768px) {
+  .library-dialog {
+    width: 420px;
+    margin: 0;
+  }
+}
