@@ -72,7 +72,9 @@ Con cada cambio, GitHub [pasa las pruebas y publica la web](.github/workflows/we
 
 Es la versión 0.3 ([cambios](CHANGELOG.md)). Está probado con MHGU 1.4.0 y MHGURecomp 0.23.5, en Edge. Firefox y Safari no dejan abrir una carpeta de la misma forma; para ellos hay un modo alternativo, todavía sin probar en esos navegadores.
 
-Los modelos con la forma cambiada todavía no se han probado dentro del juego: se comprueba que los archivos están bien escritos. Tampoco se sabe si un arma más larga llega más lejos al golpear; lo normal es que solo cambie el aspecto.
+Los modelos con la forma cambiada se han probado dentro del juego con una espada y escudo y dos armaduras, solo con el cuerpo de hombre y fuera de las cacerías. El juego los carga y siguen bien al cuerpo; una de las armaduras, comparada lado a lado, se ve igual que en el taller. No se sabe si un arma más larga llega más lejos al golpear; lo normal es que solo cambie el aspecto.
+
+El taller parte de lo que se ve en el juego, con tus mods puestos. Si ya instalaste un mod hecho aquí y vuelves a cambiar la misma pieza, los cambios se suman a los que ya lleva: para empezar de cero, desactívalo antes en el juego.
 
 El visor no enseña la cabeza del cazador ni los reflejos: las partes muy brillantes se ven más oscuras que en el juego.
 
