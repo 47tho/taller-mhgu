@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { OpenedItem } from '../app/use-opened-item.ts';
-import type { Picture } from '../formats/bytes.ts';
+import type { Preview } from '../app/use-preview.ts';
 import { ARMOR, categoryName, type Sex } from '../game/catalog.ts';
 import { Stage, type Hit } from '../viewer/stage.ts';
 import { Choice } from './Choice.tsx';
@@ -11,9 +11,7 @@ interface Props {
   isLoading: boolean;
   error: string | null;
   sex: Sex | null;
-  pictures: ReadonlyMap<string, Picture>;
-  /** El color con el que el juego tiñe cada modelo, por nombre. */
-  tints: ReadonlyMap<string, string>;
+  preview: Preview;
   isComparing: boolean;
   canCompare: boolean;
   /** Aviso pasajero, por ejemplo al pulsar en algo que no se puede cambiar. */
@@ -33,7 +31,8 @@ const NARROW = 640;
 
 /** El visor 3D con el nombre de la pieza y sus botones encima. */
 export function StageView(props: Props) {
-  const { opened, isLoading, error, sex, pictures, tints, isComparing, canCompare, notice, onSex, onCompare, onPick } = props;
+  const { opened, isLoading, error, sex, preview, isComparing, canCompare, notice, onSex, onCompare, onPick } = props;
+  const { pictures, tints, shapes, selection } = preview;
   const canvas = useRef<HTMLCanvasElement>(null);
   const title = useRef<HTMLElement>(null);
   const tools = useRef<HTMLDivElement>(null);
@@ -87,6 +86,14 @@ export function StageView(props: Props) {
   useEffect(() => {
     stage.current?.setTints(tints);
   }, [opened, tints]);
+
+  useEffect(() => {
+    stage.current?.setShapes(shapes);
+  }, [opened, shapes]);
+
+  useEffect(() => {
+    stage.current?.setSelection(selection);
+  }, [opened, selection]);
 
   useEffect(() => {
     if (stage.current) stage.current.onPick = onPick;

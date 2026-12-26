@@ -9,6 +9,8 @@ interface Props {
   unit?: string;
   /** El control parte del centro: se enseña el signo y con doble clic vuelve a 0. */
   isRelative?: boolean;
+  /** Cómo se lee el valor, si no es el número tal cual. */
+  describe?: (value: number) => string;
   /** Fondo de la barra, para enseñar qué color hay en cada punto. */
   track?: string;
   onChange: (value: number) => void;
@@ -17,9 +19,9 @@ interface Props {
 const signed = new Intl.NumberFormat('es', { signDisplay: 'exceptZero', maximumFractionDigits: 0 });
 const plain = new Intl.NumberFormat('es', { maximumFractionDigits: 0 });
 
-export function Slider({ label, value, min, max, unit = '', isRelative = false, track, onChange }: Props) {
+export function Slider({ label, value, min, max, unit = '', isRelative = false, describe, track, onChange }: Props) {
   const id = useId();
-  const text = `${(isRelative ? signed : plain).format(value)}${unit}`;
+  const text = describe ? describe(value) : `${(isRelative ? signed : plain).format(value)}${unit}`;
   return (
     <div className="slider">
       <label htmlFor={id}>{label}</label>
@@ -33,7 +35,7 @@ export function Slider({ label, value, min, max, unit = '', isRelative = false, 
         max={max}
         value={value}
         aria-valuetext={text}
-        title={isRelative ? 'Doble clic para volver a 0' : undefined}
+        title={isRelative ? 'Doble clic para dejarlo como estaba' : undefined}
         onChange={(event) => onChange(event.target.valueAsNumber)}
         onDoubleClick={isRelative ? () => onChange(0) : undefined}
       />

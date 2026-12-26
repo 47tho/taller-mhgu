@@ -4,7 +4,7 @@ import { categoryName } from '../game/catalog.ts';
 import { borrowedMods, buildMod, folderName } from '../skin/export.ts';
 import type { Edits } from '../skin/edits.ts';
 import { download } from '../skin/images.ts';
-import { editedItems, untintedParts } from '../skin/summary.ts';
+import { editedItems, isReshaped, untintedParts } from '../skin/summary.ts';
 import './ModDialog.css';
 
 interface Props {
@@ -68,6 +68,7 @@ export function ModDialog({ edits, isDemo, onRemove, onDownloaded, onClose }: Pr
                 {item.title}{' '}
                 <small>
                   {categoryName(item.category)}
+                  {isReshaped(edits, item.id) && ', forma retocada'}
                   {untintedParts(edits, item.id).length > 0 && ', sin pigmento'}
                 </small>
               </span>
@@ -83,6 +84,12 @@ export function ModDialog({ edits, isDemo, onRemove, onDownloaded, onClose }: Pr
         {mods.length > 0 && (
           <p className="hint">
             Parte de los archivos de {mods.join(', ')}. Para ti, úsala sin problema; antes de publicarla, pide permiso a su autor.
+          </p>
+        )}
+        {edits.shapes.size > 0 && (
+          <p className="hint">
+            Lleva modelos del juego con las medidas cambiadas, que siguen siendo de Capcom. Para ti, sin problema; tenlo en cuenta antes de
+            publicarlo.
           </p>
         )}
         {error && (

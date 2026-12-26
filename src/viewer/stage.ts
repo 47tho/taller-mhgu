@@ -14,19 +14,30 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { Picture } from '../formats/bytes.ts';
 import type { ItemMesh, ItemModel, ItemTexture } from '../game/item.ts';
 import { NO_PIGMENT } from '../game/pigments.ts';
-import { buildItem, replacePicture, type BuiltItem } from './build.ts';
+import { anatomyOf } from '../skin/anatomy.ts';
+import { NO_SHAPE, type Shape } from '../skin/shape.ts';
+import { buildItem, outline, replacePicture, type BuiltItem } from './build.ts';
 import { arrangeWeapon, fitCamera, VIEW } from './pose.ts';
 
 export type Kind = 'weapon' | 'armor';
 
 /** Punto del modelo en el que se ha hecho clic. */
 export interface Hit {
+  model: ItemModel;
+  /** Pieza suelta del modelo (ver `anatomy.ts`). */
+  piece: number;
   texture: ItemTexture;
   /** Píxel de la textura, contado desde arriba a la izquierda. */
   x: number;
   y: number;
   /** Se está viendo teñido por el pigmento, y no con el color de su textura. */
   isTinted: boolean;
+}
+
+/** Las piezas sueltas que se están cambiando. */
+export interface Selection {
+  model: ItemModel;
+  pieces: number[];
 }
 
 /** Luz de estudio. Las intensidades están escogidas para que un blanco de la textura se vea blanco. */
@@ -58,6 +69,9 @@ export class Stage {
   private kind: Kind = 'weapon';
   private readonly shown = new Map<string, Picture>();
   private tints: ReadonlyMap<string, string> = new Map();
+  private shapes: ReadonlyMap<string, Shape> = new Map();
+  private selection: Selection | null = null;
+  private marked: ReturnType<typeof outline> | null = null;
   private frame = 0;
   /** Píxeles que tapan el título y los botones, por arriba y por abajo. */
   private covered = { top: 0, bottom: 0 };
@@ -117,6 +131,19 @@ export class Stage {
     this.invalidate();
   }
 
+  /** La forma de cada modelo, por nombre. Los que no están se ven como vienen del juego. */
+  setShapes(shapes: ReadonlyMap<string, Shape>): void {
+    this.shapes = shapes;
+    this.built?.reshape((model) => shapes.get(model.id));
+    this.mark();
+  }
+
+  /** Marca con un contorno las piezas que se están cambiando. */
+  setSelection(selection: Selection | null): void {
+    this.selection = selection;
+    this.mark();
+  }
+
   setBackground(color: string): void {
     this.scene.background = new Color(color);
     this.invalidate();
@@ -160,6 +187,18 @@ export class Stage {
     this.renderer.dispose();
   }
 
+  private mark(): void {
+    this.marked?.object.removeFromParent();
+    this.marked?.dispose();
+    this.marked = null;
+    const part = this.built?.parts.find(({ model }) => model === this.selection?.model);
+    if (part && this.selection) {
+      this.marked = outline(part.model, this.shapes.get(part.model.id) ?? NO_SHAPE, this.selection.pieces);
+      part.group.add(this.marked.object);
+    }
+    this.invalidate();
+  }
+
   private visibleObjects(): Object3D[] {
     return (this.built?.parts ?? []).filter(({ group }) => group.visible).map(({ group }) => group);
   }
@@ -169,6 +208,8 @@ export class Stage {
   }
 
   private clear(): void {
+    this.selection = null;
+    this.mark();
     for (const { group } of this.built?.parts ?? []) this.scene.remove(group);
     this.built?.dispose();
     this.built = null;
@@ -214,15 +255,17 @@ export class Stage {
     );
     const ray = new Raycaster();
     ray.setFromCamera(point, this.camera);
-    for (const { object, uv } of ray.intersectObjects(this.visibleObjects(), true)) {
+    for (const { object, uv, face } of ray.intersectObjects(this.visibleObjects(), true)) {
       const { mesh, model } = object.userData as { mesh: ItemMesh; model: ItemModel };
-      if (!uv || mesh.blend === 'add') continue;
+      if (!uv || !face || mesh.blend === 'add') continue;
       const { width, height, data } = mesh.texture.picture;
       const x = Math.floor((uv.x - Math.floor(uv.x)) * width);
       const y = Math.floor((uv.y - Math.floor(uv.y)) * height);
       // En las piezas recortadas, un hueco no cuenta: se mira lo que hay detrás.
       const isHole = mesh.blend === 'cutout' && data[(y * width + x) * 4 + 3] / 255 < mesh.cutoff;
-      if (!isHole) return { texture: mesh.texture, x, y, isTinted: mesh.tinted && this.tintOf(model) !== NO_PIGMENT };
+      if (isHole) continue;
+      const piece = anatomyOf(model).pieceOf[model.meshes.indexOf(mesh)][face.a];
+      return { model, piece, texture: mesh.texture, x, y, isTinted: mesh.tinted && this.tintOf(model) !== NO_PIGMENT };
     }
     return null;
   }

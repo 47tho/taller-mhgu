@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ARMOR, PARTS, type CatalogItem, type Sex } from '../game/catalog.ts';
-import { loadItem, type ItemTexture, type LoadedItem } from '../game/item.ts';
+import { loadItem, type ItemModel, type ItemTexture, type LoadedItem } from '../game/item.ts';
 import type { EditedItem } from '../skin/edits.ts';
 import { findPalette } from '../skin/palette.ts';
 import { messageOf, type Game } from './use-game.ts';
@@ -12,11 +12,20 @@ export interface Piece {
   textures: ItemTexture[];
 }
 
+/** Una parte a la que se le puede cambiar la forma: la espada, el escudo o cada pieza de una armadura. */
+export interface ShapeTarget {
+  id: string;
+  name: string;
+  /** Más de uno si es una armadura con versión para cada cuerpo. */
+  models: ItemModel[];
+}
+
 export interface OpenedItem {
   item: CatalogItem;
   loaded: LoadedItem;
   edited: EditedItem;
   pieces: Piece[];
+  targets: ShapeTarget[];
   /** Vacío en las armas. */
   sexes: Sex[];
 }
@@ -37,6 +46,41 @@ function findPieces(item: CatalogItem, textures: ItemTexture[]): Piece[] {
   );
 }
 
+/** Cómo se llaman los modelos de las armas: el principio de su nombre de archivo dice qué son. */
+const WEAPON_PARTS: Record<string, string> = {
+  two: 'Espada',
+  one: 'Espada',
+  sld: 'Escudo',
+  ham: 'Martillo',
+  lan: 'Lanza',
+  hbg: 'Ballesta',
+  lbg: 'Ballesta',
+  ken: 'Espada',
+  saya: 'Funda',
+  axe: 'Hacha',
+  gun: 'Lanza',
+  bow: 'Arco',
+  ya: 'Flecha',
+  sou_l: 'Izquierda',
+  sou_r: 'Derecha',
+  hue: 'Cuerno',
+  rod: 'Glaive',
+  blade: 'Espada',
+};
+
+function findTargets(item: CatalogItem, models: ItemModel[]): ShapeTarget[] {
+  if (item.category === ARMOR) {
+    return PARTS.map(({ id, name }) => ({ id, name, models: models.filter(({ part }) => part === id) })).filter(
+      ({ models: own }) => own.length > 0,
+    );
+  }
+  return models.map((model, i) => {
+    const file = model.id.slice(model.id.lastIndexOf('\\') + 1).replace(/\d+$/, '');
+    const name = WEAPON_PARTS[file] ?? (file ? file[0].toUpperCase() + file.slice(1) : `Modelo ${i + 1}`);
+    return { id: model.id, name, models: [model] };
+  });
+}
+
 async function open(item: CatalogItem, game: Game): Promise<OpenedItem> {
   const loaded = await loadItem(item, game.openArc);
   if (!loaded.models.length) throw new Error(`«${item.title}» no tiene ningún modelo que se pueda enseñar.`);
@@ -47,6 +91,7 @@ async function open(item: CatalogItem, game: Game): Promise<OpenedItem> {
     loaded,
     edited: { id: item.id, title: item.title, category: item.category, palette },
     pieces: findPieces(item, loaded.textures),
+    targets: findTargets(item, loaded.models),
     sexes,
   };
 }

@@ -1,15 +1,13 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { ColorPanel } from '../components/ColorPanel.tsx';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { EditPanel } from '../components/EditPanel.tsx';
 import { Library } from '../components/Library.tsx';
 import { LibraryDialog } from '../components/LibraryDialog.tsx';
 import { ModBar } from '../components/ModBar.tsx';
 import { ModDialog } from '../components/ModDialog.tsx';
 import { SourcePanel } from '../components/SourcePanel.tsx';
 import { StageView } from '../components/StageView.tsx';
-import type { Picture } from '../formats/bytes.ts';
 import type { Sex } from '../game/catalog.ts';
 import { factoryPigment, NO_PIGMENT } from '../game/pigments.ts';
-import { currentPicture, spotlight } from '../skin/bake.ts';
 import { nearestTone } from '../skin/palette.ts';
 import { editedItems } from '../skin/summary.ts';
 import { ThumbnailMaker } from '../viewer/thumbnails.ts';
@@ -18,6 +16,7 @@ import { useEditorView, WHOLE } from './use-editor-view.ts';
 import { useGame, type Game } from './use-game.ts';
 import { useMediaQuery } from './use-media-query.ts';
 import { useOpenedItem } from './use-opened-item.ts';
+import { usePreview } from './use-preview.ts';
 import { useSelectedId } from './use-selected-id.ts';
 import { useSkin } from './use-skin.ts';
 import './App.css';
@@ -62,25 +61,10 @@ export function App() {
     () => (opened ? opened.loaded.textures.filter((texture) => texture.sex === sex) : []),
     [opened, sex],
   );
-  // Mover un control va por delante; las texturas se recalculan en cuanto hay un hueco.
-  const edits = useDeferredValue(skin.edits);
-  const pictures = useMemo(() => {
-    const palette = opened?.edited.palette ?? [];
-    return new Map<string, Picture>(
-      visible.map((texture) => {
-        if (isComparing) return [texture.id, texture.picture];
-        if (spotlit === null || !palette[spotlit]) return [texture.id, currentPicture(edits, texture)];
-        return [texture.id, spotlight(edits, texture, palette, spotlit)];
-      }),
-    );
-  }, [opened, visible, edits, isComparing, spotlit]);
   const factory = opened ? factoryPigment(opened.item, sex) : NO_PIGMENT;
   const pigment = view.pigment ?? factory;
-  const { untinted } = edits;
-  const tints = useMemo(() => {
-    const files = (opened?.loaded.tinted ?? []).filter(({ id }) => isComparing || !untinted.has(id));
-    return new Map(files.map(({ id }) => [id, pigment]));
-  }, [opened, untinted, isComparing, pigment]);
+  const { edits } = skin;
+  const preview = usePreview({ opened, edits, view, sex, visible, pigment, isComparing, spotlit });
   // Mientras se mueve un control cambian los valores, pero no la lista de piezas cambiadas: así la biblioteca no se repasa.
   const changedKey = editedItems(skin.edits)
     .map(({ id }) => id)
@@ -88,8 +72,14 @@ export function App() {
   const changedIds = useMemo(() => new Set(changedKey.split(' ')), [changedKey]);
 
   const pick = useCallback(
-    ({ texture, x, y, isTinted }: Hit) => {
+    ({ model, piece: index, texture, x, y, isTinted }: Hit) => {
       if (!opened) return;
+      if (view.mode === 'shape') {
+        setNotice(null);
+        const target = opened.targets.find(({ models }) => models.includes(model));
+        updateView({ target: target?.id ?? null, piece: { model: model.id, index } });
+        return;
+      }
       if (!texture.editable) {
         setNotice('Esa parte no se puede cambiar: su textura la usan muchas otras piezas.');
         return;
@@ -102,7 +92,7 @@ export function App() {
       // Si se estaba cambiando una sola pieza, el clic pasa a la que se ha pulsado.
       updateView(view.scope === WHOLE || !piece ? { tone } : { tone, scope: piece.id });
     },
-    [opened, updateView, view.scope],
+    [opened, updateView, view.mode, view.scope],
   );
 
   const library = game && (
@@ -131,8 +121,7 @@ export function App() {
         isLoading={isLoading || (state.isLoading && !game)}
         error={error}
         sex={sex}
-        pictures={pictures}
-        tints={tints}
+        preview={preview}
         isComparing={isComparing}
         canCompare={opened !== null && changedIds.has(opened.item.id)}
         notice={notice}
@@ -144,12 +133,13 @@ export function App() {
       <aside className="app__panel" aria-label="Cambios">
         <div className="app__controls">
           {opened && (
-            <ColorPanel
+            <EditPanel
               opened={opened}
               skin={skin}
               view={view}
+              sex={sex}
               visible={visible}
-              pictures={pictures}
+              pictures={preview.pictures}
               factory={factory}
               onView={updateView}
               onSpotlight={setSpotlit}

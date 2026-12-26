@@ -38,4 +38,7 @@ export function untintedParts({ untinted }: Edits, itemId: string): string[] {
   return PARTS.filter(({ id }) => parts.has(id)).map(({ name }) => name);
 }
 
+export const isRecolored = ({ textures, untinted }: Edits, itemId: string): boolean =>
+  [...textures.values(), ...untinted.values()].some(({ item }) => item.id === itemId);
+
 export const isReshaped = ({ shapes }: Edits, itemId: string): boolean => [...shapes.values()].some(({ item }) => item.id === itemId);

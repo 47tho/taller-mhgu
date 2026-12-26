@@ -129,7 +129,7 @@ export function ColorPanel({ opened, skin, view, visible, pictures, factory, onV
         disabled={!isChanged && !untinted.length}
         onClick={() => edit({ type: 'reset', ids: [...textures, ...tinted].map(({ id }) => id) })}
       >
-        {piece ? 'Quitar los cambios de esta parte' : 'Quitar todos los cambios de esta pieza'}
+        {piece ? 'Quitar los cambios de color de esta parte' : 'Quitar todos los cambios de color'}
       </button>
     </>
   );
