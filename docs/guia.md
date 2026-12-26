@@ -14,6 +14,18 @@ npm run build      # prepara la versión para publicar, en la carpeta dist
 
 Copia `.env.example` como `.env.local` y pon en `MHGU_DIR` la carpeta de tu juego. Así, `npm run dev` la abre sola en cada recarga y `npm test` prueba también con el juego de verdad: abre una pieza de cada tipo, la pinta, crea el mod y comprueba que se vuelve a leer bien. Ese archivo se queda en tu ordenador; git lo ignora.
 
+## Subir un cambio
+
+```sh
+git add -A
+git commit -m "Qué has cambiado"
+git push
+```
+
+GitHub pasa las pruebas y, si todas van bien, actualiza <https://47tho.github.io/taller-mhgu/> en un par de minutos. Lo ves en la pestaña **Actions** del repositorio. Si alguna falla, la web se queda como estaba.
+
+Las pruebas con el juego de verdad solo se hacen en tu ordenador, porque GitHub no lo tiene. Antes de subir, pasa `npm test`.
+
 ## El viaje de una skin
 
 Todo el programa es este recorrido. Si sabes en qué paso está lo que quieres tocar, ya sabes qué archivo abrir.

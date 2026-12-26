@@ -3,6 +3,11 @@
   "version": "0.2.0",
   "description": "Taller web para crear skins de Monster Hunter Generations Ultimate: abre un arma o armadura de tu juego, cámbiale los colores y descarga el mod.",
   "license": "MIT",
+  "homepage": "https://47tho.github.io/taller-mhgu/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/47tho/taller-mhgu.git"
+  },
   "private": true,
   "type": "module",
   "engines": {

@@ -2,6 +2,8 @@
 
 Un editor web para cambiarles los colores a las armas y armaduras de *Monster Hunter Generations Ultimate*. Abres la carpeta de tu juego, eliges una pieza, la ves en 3D, la pintas y descargas un mod listo para usar.
 
+**[Abrir el taller](https://47tho.github.io/taller-mhgu/)**: funciona en el navegador, sin instalar nada.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/captura-oscuro.png" />
   <img src="docs/captura-claro.png" alt="El taller con una espada y un escudo de ejemplo: el rojo del escudo se ha cambiado por azul." />
@@ -20,20 +22,24 @@ Funciona con el port de PC, [MHGURecomp](https://github.com/morerokk/MHGURecomp)
 
 ## Pruébalo
 
-Hace falta [Node](https://nodejs.org) 22.18 o posterior.
-
-```sh
-npm install
-npm run dev
-```
-
-Si PowerShell responde que la ejecución de scripts está deshabilitada, escribe `npm.cmd` en lugar de `npm`.
-
-Abre <http://localhost:5173>. Para probarlo no necesitas el juego: al entrar hay equipo de ejemplo, hecho para este proyecto, con el que funciona todo.
+Entra en <https://47tho.github.io/taller-mhgu/>. Para probarlo no necesitas el juego: al entrar hay equipo de ejemplo, hecho para este proyecto, con el que funciona todo.
 
 Con tu copia del juego, pulsa **Elegir la carpeta** y elige la que contiene `mhgurecomp.exe`. En Chrome, Edge y Opera la recuerda para la próxima vez.
 
 Para usar un mod, descomprime el ZIP y copia la carpeta que lleva dentro en la carpeta `mods` del juego.
+
+### En tu ordenador
+
+Hace falta [Node](https://nodejs.org) 22.18 o posterior.
+
+```sh
+git clone https://github.com/47tho/taller-mhgu.git
+cd taller-mhgu
+npm install
+npm run dev
+```
+
+Si PowerShell responde que la ejecución de scripts está deshabilitada, escribe `npm.cmd` en lugar de `npm`. Después, abre <http://localhost:5173>.
 
 ## Cómo está hecho
 
@@ -53,9 +59,11 @@ TypeScript, React y three.js. No hay servidor: todo ocurre en la página.
 
 `npm test` pasa las pruebas. Si `.env.local` dice dónde está tu juego (hay un ejemplo en `.env.example`), también las pasa contra él.
 
+Con cada cambio, GitHub [pasa las pruebas y publica la web](.github/workflows/web.yml). Si algo falla, la web se queda como estaba.
+
 ## Estado
 
-Es la versión 0.2. Está probado con MHGU 1.4.0 y MHGURecomp 0.23.5, en Edge. Firefox y Safari no dejan abrir una carpeta de la misma forma; para ellos hay un modo alternativo, todavía sin probar en esos navegadores.
+Es la versión 0.2 ([cambios](CHANGELOG.md)). Está probado con MHGU 1.4.0 y MHGURecomp 0.23.5, en Edge. Firefox y Safari no dejan abrir una carpeta de la misma forma; para ellos hay un modo alternativo, todavía sin probar en esos navegadores.
 
 El visor no enseña la cabeza del cazador ni los reflejos: las partes muy brillantes se ven más oscuras que en el juego.
 
