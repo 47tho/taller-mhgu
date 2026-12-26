@@ -8,7 +8,9 @@ export const MESH_RECORD = 48;
 export const BONE_RECORD = 24;
 export const BONE_MATRIX = 64;
 /** Marca de fin de tira en la lista de triángulos. */
-const RESTART = 0xffff;
+export const RESTART = 0xffff;
+/** Byte del vértice en el que empieza la normal. */
+export const NORMAL = 8;
 
 /**
  * Formatos de vértice y en qué byte tienen la coordenada de textura (`uv`) y la opacidad (`alpha`). La posición está
@@ -33,6 +35,8 @@ const LAYOUTS: Record<number, { uv: number; alpha?: number }> = {
 const DRAWN = 1;
 
 export interface Mesh {
+  /** Su puesto entre todas las mallas del archivo, contando las que no se dibujan. */
+  index: number;
   /** Posición en `Model.materials`. */
   material: number;
   positions: Float32Array;
@@ -48,6 +52,111 @@ export interface Model {
   materials: string[];
   meshes: Mesh[];
 }
+
+/** La ficha de una malla, con las posiciones ya calculadas desde el principio del archivo. */
+export interface MeshRecord {
+  index: number;
+  isDrawn: boolean;
+  material: number;
+  /** Dónde tiene cada cosa, o `undefined` si es una silueta para la sombra. */
+  layout: { uv: number; alpha?: number } | undefined;
+  count: number;
+  stride: number;
+  firstVertex: number;
+  verticesAt: number;
+  indicesAt: number;
+  indexCount: number;
+  /** Cuántas cajas de visibilidad tiene (ver `reshape.ts`). */
+  boxCount: number;
+}
+
+export interface ModelFile {
+  bytes: Uint8Array;
+  view: DataView;
+  boneCount: number;
+  bonesAt: number;
+  /** Matrices inversas de los huesos. Llevan dentro la escala y la esquina de las posiciones. */
+  inversesAt: number;
+  /** Donde acaban las fichas de las mallas y empiezan las cajas de visibilidad. */
+  boxesAt: number;
+  min: number[];
+  /** Lo que mide la caja de las posiciones, igual en los tres ejes. */
+  extent: number;
+  records: MeshRecord[];
+}
+
+/** Las posiciones son enteros de 0 a este número. */
+export const POSITION_STEPS = 32767;
+
+/** Lee la cabecera y las fichas de las mallas. */
+export function openModel(bytes: Uint8Array): ModelFile {
+  const view = viewOf(bytes);
+  if (!hasMagic(bytes, 'MOD') || view.getUint16(4, true) !== VERSION) {
+    throw new FormatError('El modelo no tiene la cabecera de MHGU.');
+  }
+  const u16 = (at: number) => view.getUint16(at, true);
+  const u32 = (at: number) => view.getUint32(at, true);
+  const f32 = (at: number) => view.getFloat32(at, true);
+
+  const boneCount = u16(6);
+  const bonesAt = u32(36);
+  // Las posiciones se colocan desde la esquina de la caja que envuelve el modelo, y se estiran con la escala que guarda
+  // la matriz inversa del primer hueso (detrás de los huesos y de sus matrices).
+  const inversesAt = bonesAt + boneCount * (BONE_RECORD + BONE_MATRIX);
+  const [meshesAt, verticesAt, indicesAt] = [u32(48), u32(52), u32(56)];
+  const records = Array.from({ length: u16(8) }, (_, index): MeshRecord => {
+    const at = meshesAt + MESH_RECORD * index;
+    const stride = bytes[at + 10];
+    const firstVertex = u32(at + 12);
+    const record = {
+      index,
+      isDrawn: (u16(at) & DRAWN) !== 0,
+      material: (u32(at + 4) >>> 12) & 0xfff,
+      layout: LAYOUTS[u32(at + 20)],
+      count: u16(at + 2),
+      stride,
+      firstVertex,
+      verticesAt: verticesAt + u32(at + 16) + stride * firstVertex,
+      indicesAt: indicesAt + 2 * u32(at + 24),
+      indexCount: u32(at + 28),
+      boxCount: bytes[at + 37],
+    };
+    const end = Math.max(record.verticesAt + stride * record.count, record.indicesAt + 2 * record.indexCount);
+    if (end > bytes.length) throw new FormatError('El modelo está cortado.');
+    return record;
+  });
+  return {
+    bytes,
+    view,
+    boneCount,
+    bonesAt,
+    inversesAt,
+    boxesAt: meshesAt + MESH_RECORD * records.length,
+    min: [f32(80), f32(84), f32(88)],
+    extent: Math.hypot(f32(inversesAt), f32(inversesAt + 4), f32(inversesAt + 8)),
+    records,
+  };
+}
+
+export function readPositions({ view, min, extent }: ModelFile, { count, stride, verticesAt }: MeshRecord): Float32Array {
+  const positions = new Float32Array(count * 3);
+  for (let i = 0; i < positions.length; i++) {
+    const raw = view.getInt16(verticesAt + stride * Math.floor(i / 3) + 2 * (i % 3), true);
+    positions[i] = (raw * extent) / POSITION_STEPS + min[i % 3];
+  }
+  return positions;
+}
+
+export function readNormals({ view }: ModelFile, { count, stride, verticesAt }: MeshRecord): Float32Array {
+  const normals = new Float32Array(count * 3);
+  for (let i = 0; i < normals.length; i++) {
+    normals[i] = view.getInt8(verticesAt + stride * Math.floor(i / 3) + NORMAL + (i % 3)) / 127;
+  }
+  return normals;
+}
+
+export const readTriangles = ({ view }: ModelFile, { indicesAt, indexCount, firstVertex }: MeshRecord): Uint32Array =>
+  unrollStrips(view, indicesAt, indexCount, firstVertex);
 
 /** Pasa las tiras a triángulos sueltos. En una tira, uno de cada dos triángulos va al revés. */
 function unrollStrips(view: DataView, at: number, count: number, firstVertex: number): Uint32Array {
@@ -75,55 +184,33 @@ function unrollStrips(view: DataView, at: number, count: number, firstVertex: nu
 
 /** Lee un modelo. Devuelve solo las mallas que el juego dibuja con textura. */
 export function readModel(bytes: Uint8Array): Model {
-  const view = viewOf(bytes);
-  if (!hasMagic(bytes, 'MOD') || view.getUint16(4, true) !== VERSION) {
-    throw new FormatError('El modelo no tiene la cabecera de MHGU.');
-  }
-  const u16 = (at: number) => view.getUint16(at, true);
-  const u32 = (at: number) => view.getUint32(at, true);
-  const f32 = (at: number) => view.getFloat32(at, true);
-
-  const meshCount = u16(8);
-  const materialCount = u16(10);
-  const [materialsAt, meshesAt, verticesAt, indicesAt] = [u32(44), u32(48), u32(52), u32(56)];
-
-  // Las posiciones son enteros de 0 a 32767. Se colocan desde la esquina de la caja que envuelve el modelo, y se
-  // estiran con la escala que guarda la matriz inversa del primer hueso (detrás de los huesos y de sus matrices).
-  const min = [f32(80), f32(84), f32(88)];
-  const inverse = u32(36) + u16(6) * (BONE_RECORD + BONE_MATRIX);
-  const scale = Math.hypot(f32(inverse), f32(inverse + 4), f32(inverse + 8)) / 32767;
-
+  const file = openModel(bytes);
+  const { view, records } = file;
   const meshes: Mesh[] = [];
-  for (let m = 0; m < meshCount; m++) {
-    const record = meshesAt + MESH_RECORD * m;
-    const layout = LAYOUTS[u32(record + 20)];
-    if (!layout || !(u16(record) & DRAWN)) continue;
-
-    const count = u16(record + 2);
-    const stride = bytes[record + 10];
-    const firstVertex = u32(record + 12);
-    const start = verticesAt + u32(record + 16) + stride * firstVertex;
-    if (start + stride * count > bytes.length) throw new FormatError('El modelo está cortado.');
-
-    const positions = new Float32Array(count * 3);
-    const normals = new Float32Array(count * 3);
+  for (const record of records) {
+    const { index, layout, count, stride, material } = record;
+    if (!layout || !record.isDrawn) continue;
     const uvs = new Float32Array(count * 2);
     const alphas = layout.alpha === undefined ? null : new Float32Array(count);
     for (let v = 0; v < count; v++) {
-      const at = start + stride * v;
-      for (let axis = 0; axis < 3; axis++) {
-        positions[v * 3 + axis] = view.getInt16(at + 2 * axis, true) * scale + min[axis];
-        normals[v * 3 + axis] = view.getInt8(at + 8 + axis) / 127;
-      }
-      uvs[v * 2] = halfToFloat(u16(at + layout.uv));
-      uvs[v * 2 + 1] = halfToFloat(u16(at + layout.uv + 2));
+      const at = record.verticesAt + stride * v;
+      uvs[v * 2] = halfToFloat(view.getUint16(at + layout.uv, true));
+      uvs[v * 2 + 1] = halfToFloat(view.getUint16(at + layout.uv + 2, true));
       if (alphas) alphas[v] = bytes[at + layout.alpha!] / 255;
     }
-    const triangles = unrollStrips(view, indicesAt + 2 * u32(record + 24), u32(record + 28), firstVertex);
-    meshes.push({ material: (u32(record + 4) >>> 12) & 0xfff, positions, normals, uvs, alphas, triangles });
+    meshes.push({
+      index,
+      material,
+      positions: readPositions(file, record),
+      normals: readNormals(file, record),
+      uvs,
+      alphas,
+      triangles: readTriangles(file, record),
+    });
   }
 
-  const materials = Array.from({ length: materialCount }, (_, i) =>
+  const materialsAt = view.getUint32(44, true);
+  const materials = Array.from({ length: view.getUint16(10, true) }, (_, i) =>
     readString(bytes, materialsAt + MATERIAL_NAME * i, MATERIAL_NAME),
   );
   return { materials, meshes };

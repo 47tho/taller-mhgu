@@ -165,7 +165,7 @@ export class Stage {
   }
 
   private tintOf(model: ItemModel): string {
-    return this.tints.get(model.name) ?? NO_PIGMENT;
+    return this.tints.get(model.id) ?? NO_PIGMENT;
   }
 
   private clear(): void {

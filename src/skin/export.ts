@@ -5,8 +5,9 @@ import { repack, unpack, writeArc, type ArcEntry } from '../formats/arc.ts';
 import { withoutTint } from '../formats/materials.ts';
 import { encodeTexture } from '../formats/texture.ts';
 import { bake } from './bake.ts';
-import type { Edits, SkinEdit, Untinted } from './edits.ts';
-import { editedItems, untintedParts } from './summary.ts';
+import type { Edits, ShapeEdit, SkinEdit, Untinted } from './edits.ts';
+import { writeShape } from './shape.ts';
+import { editedItems, isReshaped, untintedParts } from './summary.ts';
 
 export interface ModInfo {
   name: string;
@@ -26,8 +27,12 @@ export function folderName(name: string): string {
 }
 
 /** Mods de los que salen los archivos de partida, sin repetir. */
-export function borrowedMods({ textures, untinted }: Edits): string[] {
-  const sources = [...[...textures.values()].map((edit) => edit.texture), ...[...untinted.values()].map(({ file }) => file)];
+export function borrowedMods({ textures, untinted, shapes }: Edits): string[] {
+  const sources = [
+    ...[...textures.values()].map((edit) => edit.texture),
+    ...[...untinted.values()].map(({ file }) => file),
+    ...[...shapes.values()].map(({ model }) => model),
+  ];
   return [...new Set(sources.map(({ mod }) => mod).filter((mod) => mod !== null))];
 }
 
@@ -35,7 +40,11 @@ function readme(edits: Edits, info: ModInfo): string {
   const mods = borrowedMods(edits);
   const items = editedItems(edits).map(({ id, title }) => {
     const parts = untintedParts(edits, id);
-    return parts.length ? `${title} (sin pigmento: ${parts.join(', ').toLowerCase()})` : title;
+    const notes = [
+      isReshaped(edits, id) && 'forma retocada',
+      parts.length > 0 && `sin pigmento: ${parts.join(', ').toLowerCase()}`,
+    ].filter(Boolean);
+    return notes.length ? `${title} (${notes.join('; ')})` : title;
   });
   return [
     info.name,
@@ -45,6 +54,9 @@ function readme(edits: Edits, info: ModInfo): string {
     ...items.map((item) => `  - ${item}`),
     ...(edits.untinted.size ? ['', 'Sin pigmento: el tono de armadura que elijas en casa no cambia esas partes, que se ven con los colores del mod.'] : []),
     '',
+    ...(edits.shapes.size
+      ? ['Forma retocada: lleva modelos del juego con las medidas cambiadas. Siguen siendo de Capcom: tenlo en cuenta antes de publicarlo.', '']
+      : []),
     'Instalación en MHGURecomp (PC): copia la carpeta de este ZIP dentro de la carpeta mods del juego.',
     'Se activa y se ordena en la pestaña Mods de los ajustes. Si otro mod cambia lo mismo, gana el último de la lista.',
     'En emulador hace falta además el mod «Partial Arc Support».',
@@ -63,6 +75,9 @@ function editedEntry(edit: SkinEdit): ArcEntry {
 
 const untintedEntry = ({ file: { entry } }: Untinted): ArcEntry => repack(entry, withoutTint(unpack(entry)));
 
+const reshapedEntry = ({ model, shape }: ShapeEdit): ArcEntry =>
+  repack(model.entry, writeShape(unpack(model.entry), model, shape));
+
 /** Crea el ZIP. Comprimir texturas lleva su tiempo, así que entre una y otra deja respirar a la página. */
 export async function buildMod(
   edits: Edits,
@@ -72,7 +87,7 @@ export async function buildMod(
   const folder = folderName(info.name);
   const byFile = new Map<string, ArcEntry[]>();
   const add = (path: string, entry: ArcEntry) => byFile.set(path, [...(byFile.get(path) ?? []), entry]);
-  const { textures, untinted } = edits;
+  const { textures, untinted, shapes } = edits;
   let done = 0;
   for (const edit of textures.values()) {
     onProgress(done++, textures.size);
@@ -80,6 +95,7 @@ export async function buildMod(
     add(edit.texture.file, editedEntry(edit));
   }
   for (const piece of untinted.values()) add(piece.file.file, untintedEntry(piece));
+  for (const edit of shapes.values()) add(edit.model.file, reshapedEntry(edit));
 
   const files: Zippable = { [`${folder}/LEEME.txt`]: strToU8(`\uFEFF${readme(edits, info)}`) };
   for (const [path, entries] of byFile) {

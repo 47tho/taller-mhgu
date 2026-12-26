@@ -27,8 +27,9 @@ export function summarize(edits: Edits, textures: ItemTexture[]): Summary {
 }
 
 /** Las armas y armaduras con cambios, sin repetir. */
-export function editedItems({ textures, untinted }: Edits): EditedItem[] {
-  return [...new Map([...textures.values(), ...untinted.values()].map(({ item }) => [item.id, item])).values()];
+export function editedItems({ textures, untinted, shapes }: Edits): EditedItem[] {
+  const all = [...textures.values(), ...untinted.values(), ...shapes.values()];
+  return [...new Map(all.map(({ item }) => [item.id, item])).values()];
 }
 
 /** Las partes de una armadura que el juego ya no teñirá, por su nombre y en el orden del menú. */
@@ -36,3 +37,5 @@ export function untintedParts({ untinted }: Edits, itemId: string): string[] {
   const parts = new Set([...untinted.values()].filter(({ item }) => item.id === itemId).map(({ file }) => file.part));
   return PARTS.filter(({ id }) => parts.has(id)).map(({ name }) => name);
 }
+
+export const isReshaped = ({ shapes }: Edits, itemId: string): boolean => [...shapes.values()].some(({ item }) => item.id === itemId);

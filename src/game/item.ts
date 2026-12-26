@@ -35,10 +35,7 @@ export interface ItemMesh extends Mesh {
   tinted: boolean;
 }
 
-export interface ItemModel {
-  name: string;
-  part: PartId | null;
-  sex: Sex | null;
+export interface ItemModel extends ItemEntry {
   meshes: ItemMesh[];
 }
 
@@ -90,7 +87,7 @@ function readFile(file: ItemFile, entries: ActiveEntry[]): LoadedItem {
       meshes.push({ ...mesh, texture: used, blend, cutoff, tinted: part !== null && material.tinted });
     }
     if (!meshes.length) continue;
-    models.push({ name: entry.name, part, sex, meshes });
+    models.push({ id: entry.name, part, sex, mod: entry.mod, file: path, entry, meshes });
     if (meshes.some((mesh) => mesh.tinted)) {
       tinted.push({ id: entry.name, part, sex, mod: materialsEntry.mod, file: path, entry: materialsEntry });
     }

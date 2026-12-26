@@ -215,7 +215,7 @@ describe('pigmento', () => {
   it('sabe qué partes de la armadura tiñe el juego', async () => {
     const { loaded } = await openDemo('armor/001');
     expect(loaded.tinted.map(({ part, sex }) => `${sex} ${part}`)).toEqual(['m body', 'm wst', 'f body', 'f wst']);
-    for (const { name, meshes } of loaded.models) {
+    for (const { id: name, meshes } of loaded.models) {
       expect(meshes.some((mesh) => mesh.tinted)).toBe(loaded.tinted.some(({ id }) => id === name));
     }
   });

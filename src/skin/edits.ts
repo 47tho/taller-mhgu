@@ -1,10 +1,12 @@
-// El trabajo que lleva hecho la persona: qué texturas ha cambiado, cómo, y qué piezas no quiere que tiña el juego. Nunca
-// se modifica (cada cambio crea otro), para que React sepa cuándo volver a pintar y para poder deshacer.
+// El trabajo que lleva hecho la persona: qué texturas y qué modelos ha cambiado, cómo, y qué piezas no quiere que tiña el
+// juego. Nunca se modifica (cada cambio crea otro), para que React sepa cuándo volver a pintar y para poder deshacer.
 import type { Picture } from '../formats/bytes.ts';
-import type { ItemEntry, ItemTexture } from '../game/item.ts';
+import type { ItemEntry, ItemModel, ItemTexture } from '../game/item.ts';
+import { anatomyOf } from './anatomy.ts';
 import { isNeutral, NO_CHANGE, toneFor, type ColorChange } from './color.ts';
 import { fromHex } from './lab.ts';
 import type { Tone } from './palette.ts';
+import { isOriginal, isStill, NO_SHAPE, NO_STRETCH, type Shape, type Stretch } from './shape.ts';
 
 export interface OwnImage {
   fileName: string;
@@ -34,15 +36,22 @@ export interface Untinted {
   file: ItemEntry;
 }
 
+export interface ShapeEdit {
+  item: EditedItem;
+  model: ItemModel;
+  shape: Shape;
+}
+
 /** Todo por identificador, y solo lo que se ha tocado. */
 export interface Edits {
   textures: ReadonlyMap<string, SkinEdit>;
   untinted: ReadonlyMap<string, Untinted>;
+  shapes: ReadonlyMap<string, ShapeEdit>;
 }
 
-export const NO_EDITS: Edits = { textures: new Map(), untinted: new Map() };
+export const NO_EDITS: Edits = { textures: new Map(), untinted: new Map(), shapes: new Map() };
 
-export const isEmpty = ({ textures, untinted }: Edits): boolean => !textures.size && !untinted.size;
+export const isEmpty = ({ textures, untinted, shapes }: Edits): boolean => !textures.size && !untinted.size && !shapes.size;
 
 export type EditAction =
   | { type: 'adjust'; item: EditedItem; textures: ItemTexture[]; values: Partial<Omit<ColorChange, 'tones'>> }
@@ -50,8 +59,12 @@ export type EditAction =
   | { type: 'tone'; item: EditedItem; textures: ItemTexture[]; tone: number; color: string | null }
   | { type: 'image'; item: EditedItem; texture: ItemTexture; image: OwnImage | null }
   | { type: 'tint'; item: EditedItem; files: ItemEntry[]; isTinted: boolean }
-  /** `ids` son de texturas y de archivos de materiales. */
+  /** `pieces` son las piezas sueltas que cambian, o `null` si es el modelo entero. */
+  | { type: 'stretch'; item: EditedItem; models: ItemModel[]; pieces: number[] | null; values: Partial<Stretch> }
+  | { type: 'hide'; item: EditedItem; models: ItemModel[]; pieces: number[] | null; isHidden: boolean }
+  /** Quita los cambios de color. `ids` son de texturas y de archivos de materiales. */
   | { type: 'reset'; ids: string[] }
+  | { type: 'reset-shape'; models: ItemModel[] }
   | { type: 'remove-item'; itemId: string };
 
 function setTone(change: ColorChange, tone: number, color: string | null): ColorChange {
@@ -59,6 +72,26 @@ function setTone(change: ColorChange, tone: number, color: string | null): Color
   if (color) tones[tone] = toneFor(fromHex(color), change);
   else delete tones[tone];
   return { ...change, tones };
+}
+
+function stretchShape(shape: Shape, targets: number[] | null, values: Partial<Stretch>): Shape {
+  if (!targets) return { ...shape, whole: { ...shape.whole, ...values } };
+  const pieces = new Map(shape.pieces);
+  for (const piece of targets) {
+    const stretch = { ...NO_STRETCH, ...pieces.get(piece), ...values };
+    if (isStill(stretch)) pieces.delete(piece);
+    else pieces.set(piece, stretch);
+  }
+  return { ...shape, pieces };
+}
+
+function hidePieces(shape: Shape, targets: number[], isHidden: boolean): Shape {
+  const hidden = new Set(shape.hidden);
+  for (const piece of targets) {
+    if (isHidden) hidden.add(piece);
+    else hidden.delete(piece);
+  }
+  return { ...shape, hidden };
 }
 
 function without<T>(map: ReadonlyMap<string, T>, isGone: (id: string, value: T) => boolean): ReadonlyMap<string, T> {
@@ -77,6 +110,16 @@ export function applyAction(edits: Edits, action: EditAction): Edits {
     return { ...edits, textures: next };
   }
 
+  function reshape(models: ItemModel[], item: EditedItem, change: (shape: Shape, model: ItemModel) => Shape): Edits {
+    const shapes = new Map(edits.shapes);
+    for (const model of models) {
+      const shape = change(shapes.get(model.id)?.shape ?? NO_SHAPE, model);
+      if (isOriginal(shape)) shapes.delete(model.id);
+      else shapes.set(model.id, { item, model, shape });
+    }
+    return { ...edits, shapes };
+  }
+
   switch (action.type) {
     case 'adjust':
       return update(action.textures, action.item, ({ change }) => ({ change: { ...change, ...action.values } }));
@@ -93,13 +136,25 @@ export function applyAction(edits: Edits, action: EditAction): Edits {
       }
       return { ...edits, untinted };
     }
+    case 'stretch':
+      return reshape(action.models, action.item, (shape) => stretchShape(shape, action.pieces, action.values));
+    case 'hide':
+      return reshape(action.models, action.item, (shape, model) =>
+        hidePieces(shape, action.pieces ?? [...anatomyOf(model).pieces.keys()], action.isHidden),
+      );
+    case 'reset-shape':
+      return { ...edits, shapes: without(edits.shapes, (id) => action.models.some((model) => model.id === id)) };
     case 'reset': {
       const isGone = (id: string) => action.ids.includes(id);
-      return { textures: without(edits.textures, isGone), untinted: without(edits.untinted, isGone) };
+      return { ...edits, textures: without(edits.textures, isGone), untinted: without(edits.untinted, isGone) };
     }
     case 'remove-item': {
       const isGone = (_: string, { item }: { item: EditedItem }) => item.id === action.itemId;
-      return { textures: without(edits.textures, isGone), untinted: without(edits.untinted, isGone) };
+      return {
+        textures: without(edits.textures, isGone),
+        untinted: without(edits.untinted, isGone),
+        shapes: without(edits.shapes, isGone),
+      };
     }
   }
 }
@@ -129,6 +184,7 @@ const SAME_MOVE_MS = 700;
 function gestureKey(action: EditAction): string | null {
   if (action.type === 'adjust') return `${Object.keys(action.values)}|${action.textures.map((texture) => texture.id)}`;
   if (action.type === 'tone') return action.color && `${action.tone}|${action.textures.map((texture) => texture.id)}`;
+  if (action.type === 'stretch') return [Object.keys(action.values), action.pieces, ...action.models.map(({ id }) => id)].join('|');
   return null;
 }
 
