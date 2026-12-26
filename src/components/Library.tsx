@@ -1,8 +1,9 @@
 import { memo, useDeferredValue, useEffect, useId, useMemo, useState, type KeyboardEvent } from 'react';
 import type { Game } from '../app/use-game.ts';
 import { useVisibleRows } from '../app/use-visible-rows.ts';
-import { CATEGORIES, categoryName, plain, type CatalogItem } from '../game/catalog.ts';
+import { ARMOR, CATEGORIES, categoryName, plain, type CatalogItem } from '../game/catalog.ts';
 import type { ThumbnailMaker } from '../viewer/thumbnails.ts';
+import { Choice } from './Choice.tsx';
 import { LibraryRow, rowId } from './LibraryRow.tsx';
 import './Library.css';
 
@@ -15,12 +16,23 @@ interface Props {
 }
 
 const EVERYTHING = 'all';
+const WEAPONS = 'weapons';
+const KINDS = [
+  { id: EVERYTHING, name: 'Todo' },
+  { id: WEAPONS, name: 'Armas' },
+  { id: ARMOR, name: 'Armaduras' },
+];
 /** Alturas en píxeles. Las mismas que en `Library.css`. */
 const HEADING_HEIGHT = 36;
 const ROW_HEIGHT = 64;
 const count = new Intl.NumberFormat('es');
 
 type Row = { heading: string; total: number } | { item: CatalogItem; position: number };
+
+/** `filter` es un tipo de arma, las armaduras, todas las armas o todo. */
+function belongs({ category }: CatalogItem, filter: string): boolean {
+  return filter === EVERYTHING || category === filter || (filter === WEAPONS && category !== ARMOR);
+}
 
 /** Cada palabra buscada tiene que ser el principio de alguna palabra del nombre. */
 function matches(item: CatalogItem, words: string[]): boolean {
@@ -45,14 +57,14 @@ function toOffsets(rows: Row[]): number[] {
 export const Library = memo(function Library({ game, selectedId, changedIds, thumbnails, onSelect }: Props) {
   const id = useId();
   const [query, setQuery] = useState('');
-  const [category, setCategory] = useState(EVERYTHING);
+  const [filter, setFilter] = useState(EVERYTHING);
   // Escribir va por delante, y la lista se pone al día en cuanto puede.
   const shownQuery = useDeferredValue(query);
 
   const items = useMemo(() => {
     const words = plain(shownQuery).split(/\s+/).filter(Boolean);
-    return game.catalog.filter((item) => (category === EVERYTHING || item.category === category) && matches(item, words));
-  }, [game, shownQuery, category]);
+    return game.catalog.filter((item) => belongs(item, filter) && matches(item, words));
+  }, [game, shownQuery, filter]);
   const rows = useMemo(() => toRows(items), [items]);
   const offsets = useMemo(() => toOffsets(rows), [rows]);
   const present = useMemo(() => new Set(game.catalog.map((item) => item.category)), [game]);
@@ -90,11 +102,13 @@ export const Library = memo(function Library({ game, selectedId, changedIds, thu
 
   const topRow = rows[visible.top];
   const topCategory = topRow && ('item' in topRow ? topRow.item.category : topRow.heading);
+  const kind = filter === EVERYTHING || filter === ARMOR ? filter : WEAPONS;
   const isSelectedDrawn = rows.slice(visible.first, visible.last + 1).some((row) => 'item' in row && row.item.id === selectedId);
 
   return (
     <div className="library">
       <div className="library__filters">
+        <Choice legend="Qué se enseña" isLegendHidden name={`${id}-kind`} options={KINDS} value={kind} onChange={setFilter} />
         <label htmlFor={`${id}-query`} className="visually-hidden">
           Buscar por nombre
         </label>
@@ -106,17 +120,21 @@ export const Library = memo(function Library({ game, selectedId, changedIds, thu
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
-        <label htmlFor={`${id}-type`} className="visually-hidden">
-          Tipo de arma o armadura
-        </label>
-        <select id={`${id}-type`} className="field" value={category} onChange={(event) => setCategory(event.target.value)}>
-          <option value={EVERYTHING}>Todas las armas y armaduras</option>
-          {CATEGORIES.filter((group) => present.has(group.id)).map((group) => (
-            <option key={group.id} value={group.id}>
-              {group.name}
-            </option>
-          ))}
-        </select>
+        {kind === WEAPONS && (
+          <>
+            <label htmlFor={`${id}-type`} className="visually-hidden">
+              Tipo de arma
+            </label>
+            <select id={`${id}-type`} className="field" value={filter} onChange={(event) => setFilter(event.target.value)}>
+              <option value={WEAPONS}>Todos los tipos</option>
+              {CATEGORIES.filter((group) => group.id !== ARMOR && present.has(group.id)).map((group) => (
+                <option key={group.id} value={group.id}>
+                  {group.name}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
       </div>
 
       <div className="library__frame">
@@ -161,7 +179,7 @@ export const Library = memo(function Library({ game, selectedId, changedIds, thu
             })}
           </div>
           {!items.length && (
-            <p className="library__empty">Nada se llama «{shownQuery}». Prueba con menos letras o con otro tipo.</p>
+            <p className="library__empty">Aquí nada se llama «{shownQuery}». Prueba con menos letras o busca en «Todo».</p>
           )}
         </div>
       </div>

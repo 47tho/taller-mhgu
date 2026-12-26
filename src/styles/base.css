@@ -51,6 +51,13 @@ small {
   font-size: var(--text-small);
 }
 
+/* El dato que acompaña al título de un grupo. */
+h3 small {
+  color: var(--ink-soft);
+  font-size: inherit;
+  font-weight: 400;
+}
+
 :focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
@@ -133,6 +140,27 @@ small {
 }
 
 .field::placeholder {
+  color: var(--ink-soft);
+}
+
+.check {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-2);
+  align-items: start;
+  cursor: pointer;
+}
+
+.check input {
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--ink);
+  cursor: inherit;
+}
+
+.check small {
+  display: block;
   color: var(--ink-soft);
 }
 

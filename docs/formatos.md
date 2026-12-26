@@ -88,7 +88,7 @@ Cada material:
 | --- | --- | --- |
 | 4 | u32 | JAMCRC de su nombre. El nombre completo está en el modelo |
 | 12 | u32 | Bits 12-31, mezcla con lo de detrás: `62b2d` opaco, `23baf` traslúcido, `d3b1d` suma luz |
-| 24 | u32 | Bits 0-11: cuántas órdenes tiene |
+| 24 | u32 | Bits 0-11: cuántas órdenes tiene. Con el bit `00200000`, el juego tiñe el material (ver «El pigmento») |
 | 28 | u32 | Con el bit `01000000`, la pieza se recorta por la transparencia. El umbral está en los bits 8-15 |
 | 52 | u32 | Dónde empiezan sus órdenes |
 
@@ -148,10 +148,35 @@ Cada arma tiene 6: nombre y descripción de su forma básica, la final y la perf
 
 ## Las tablas
 
-Código: `src/game/catalog.ts`. Las dos empiezan con 8 bytes, y en la posición 4 está cuántas fichas hay.
+Código: `src/game/catalog.ts`. Todas empiezan con 8 bytes, y en la posición 4 está cuántas fichas hay.
 
 - **`table\weaponNNBaseData`**: el tamaño de la ficha cambia con la clase de arma y sale de dividir. En la posición 4 está el modelo (u16) y en la 6, el modelo al mejorarla.
-- **`table\armorSeriesData`**: fichas de 127 bytes. En la posición 11 está el modelo (u16), en la 15 si la puede llevar un espadachín y en la 16, si la puede llevar un artillero.
+- **`table\armorSeriesData`**: fichas de 127 bytes, una por serie de armadura.
+- **`table\equipBaseColorData`**: 125 colores de 3 bytes (rojo, verde y azul). El 0 es blanco, «sin teñir»; del 1 al 12 son los del menú, y los demás solo salen de fábrica.
+
+De cada serie de armadura se usa esto:
+
+| Posición | Tipo | Qué es |
+| --- | --- | --- |
+| 6 | 5 bytes | Qué piezas tiene: cabeza, pecho, brazos, cintura y piernas |
+| 11 | u16 | El modelo |
+| 13 y 14 | u8 | Si la puede llevar un hombre y si la puede llevar una mujer |
+| 15 y 16 | u8 | Si la puede llevar un espadachín y si la puede llevar un artillero |
+| 116 y 119 | u8 | De qué color sale teñida en hombre y en mujer: su puesto en `equipBaseColorData` |
+
+Varias series pueden usar el mismo modelo. A veces hay una para él y otra para ella, cada una con su nombre y su color: el modelo 122 es Obituario en hombre y Mariposa en mujer.
+
+## El pigmento
+
+Código: `src/game/pigments.ts` y `src/formats/materials.ts`.
+
+El juego tiñe partes de casi todas las armaduras: de 561 de los 564 modelos con nombre. El color es el de fábrica o el que se elija en casa, en «Cambiar tono armad.».
+
+- **Cuánto tiñe.** Multiplica el color de la textura por el del pigmento, los dos en luz lineal, es decir, deshaciendo antes la curva sRGB. El `color` de los materiales de three.js hace la misma cuenta. Por eso las zonas que se tiñen suelen estar pintadas en blanco o gris claro.
+- **Qué partes tiñe.** Las de los materiales con el bit `00200000` en la posición 24. Suelen llevar `sym` en el nombre, pero no siempre: manda el bit.
+- **Cómo evitarlo.** Sin ese bit, la pieza se queda con el color de su textura. Es lo que cambia el taller con «Que el juego no la tiña». El juego lo mira al cargar el archivo.
+
+Algunas armas también llevan la marca (139 de 1.558 modelos, sobre todo glaives insecto), pero no las tiñe el pigmento. El taller las enseña sin teñir.
 
 ## Cómo junta los mods MHGURecomp
 
@@ -162,4 +187,4 @@ Código: `src/game/mods.ts`.
 3. Si un mod trae `romfs/nativeNX/arc/…` o `romfs/nativeNX/partial/<nombre>/arc/…`, el juego no cambia el `.arc` entero: sustituye solo los archivos de dentro que coinciden en nombre y tipo.
 4. Si dos mods cambian lo mismo, gana el último.
 
-Por eso el taller crea archivos `partial`: llevan una sola textura y dejan en paz lo demás.
+Por eso el taller crea archivos `partial`: llevan solo lo que has cambiado y dejan en paz lo demás.

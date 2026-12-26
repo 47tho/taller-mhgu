@@ -1,0 +1,34 @@
+.pigments {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-3) 2px;
+  padding-bottom: var(--space-2);
+}
+
+.pigments .swatch {
+  min-width: 0;
+  height: 32px;
+}
+
+/* Sin elegir, la muestra de «otro tono» enseña que ahí caben todos. */
+.pigments__own .swatch__now {
+  background: linear-gradient(to right, #d33, #dd3, #3b3, #3cc, #33d, #c3c, #d33);
+}
+
+.pigments__own--selected::after {
+  background: var(--ink);
+}
+
+.pigments:disabled .swatch {
+  opacity: 0.35;
+}
+
+.pigments:disabled input {
+  cursor: not-allowed;
+}
+
+@media (pointer: coarse) {
+  .pigments .swatch {
+    height: 44px;
+  }
+}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useState } from 'react';
-import { EMPTY_HISTORY, historyReducer, type EditAction, type Edits } from '../skin/edits.ts';
+import { EMPTY_HISTORY, historyReducer, isEmpty, type EditAction, type Edits } from '../skin/edits.ts';
 
 export interface Skin {
   edits: Edits;
@@ -23,7 +23,7 @@ export function useSkin(isDemo: boolean): Skin {
   const [history, dispatch] = useReducer(historyReducer, EMPTY_HISTORY);
   const [saved, setSaved] = useState<Edits | null>(null);
   const { present } = history;
-  const hasUnsaved = !isDemo && present.size > 0 && present !== saved;
+  const hasUnsaved = !isDemo && !isEmpty(present) && present !== saved;
 
   const edit = useCallback((action: EditAction) => dispatch({ type: 'edit', action, time: performance.now() }), []);
   const undo = useCallback(() => dispatch({ type: 'undo' }), []);

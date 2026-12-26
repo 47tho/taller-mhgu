@@ -4,6 +4,7 @@ import { readArc, unpack } from '../formats/arc.ts';
 import { viewOf } from '../formats/bytes.ts';
 import { readTexts } from '../formats/text.ts';
 import type { GameLayout } from './layout.ts';
+import { readColors } from './pigments.ts';
 import type { GameSource } from './source.ts';
 
 export type Sex = 'm' | 'f';
@@ -57,9 +58,12 @@ export interface CatalogItem {
   /** Todos los nombres sin tildes ni mayúsculas, para buscar. */
   search: string;
   files: ItemFile[];
+  /** El color con el que el juego la tiñe de fábrica en cada cuerpo. Vacío en las armas. */
+  pigment: Partial<Record<Sex, string>>;
 }
 
 const LANGUAGES = ['spa', 'eng'];
+const TABLES = /^table\\(weapon\d\dBaseData|armorSeriesData|equipBaseColorData)$/;
 const TABLE_HEADER = 8;
 const NAMES_PER_WEAPON = 6;
 const ARMOR_RECORD = 127;
@@ -96,6 +100,7 @@ interface Draft {
   names: string[];
   extraSearch: string[];
   note?: string;
+  pigment: Partial<Record<Sex, string>>;
 }
 
 function toItem(category: string, model: string, draft: Draft, files: ItemFile[]): CatalogItem {
@@ -108,11 +113,12 @@ function toItem(category: string, model: string, draft: Draft, files: ItemFile[]
     otherNames: names.slice(1),
     search: plain([...names, ...draft.extraSearch, model].join(' ')),
     files,
+    pigment: draft.pigment,
   };
 }
 
 function addNames(drafts: Map<string, Draft>, model: string, names: string[], extraSearch: string[] = []): Draft {
-  const draft = drafts.get(model) ?? { names: [], extraSearch: [] };
+  const draft = drafts.get(model) ?? { names: [], extraSearch: [], pigment: {} };
   draft.names.push(...names);
   draft.extraSearch.push(...extraSearch);
   drafts.set(model, draft);
@@ -152,8 +158,8 @@ export function setName(pieces: string[]): string {
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
-/** Ficha de una serie de armadura: 5 bytes con las piezas que tiene (6-10), el modelo (11-12) y quién la lleva. */
-function readArmor(table: Uint8Array, texts: string[]): Map<string, Draft> {
+/** Ficha de una serie de armadura: las piezas que tiene (bytes 6-10), el modelo (11-12), quién la lleva (13-16) y su pigmento. */
+function readArmor(table: Uint8Array, texts: string[], colors: string[]): Map<string, Draft> {
   const view = viewOf(table);
   const count = view.getUint32(4, true);
   const drafts = new Map<string, Draft>();
@@ -165,6 +171,9 @@ function readArmor(table: Uint8Array, texts: string[]): Map<string, Draft> {
     const draft = addNames(drafts, modelId(model), [setName(pieces)], pieces);
     const [blademaster, gunner] = [table[at + 15], table[at + 16]];
     if (blademaster !== gunner) draft.note ??= blademaster ? 'espadachín' : 'artillero';
+    // Un mismo modelo puede ser una serie para él y otra para ella, cada una con su nombre y su color.
+    if (table[at + 13]) draft.pigment.m ??= colors[table[at + 116]];
+    if (table[at + 14]) draft.pigment.f ??= colors[table[at + 119]];
   }
   return drafts;
 }
@@ -172,7 +181,7 @@ function readArmor(table: Uint8Array, texts: string[]): Map<string, Draft> {
 /** Lista completa: por tipo, en el orden del juego, y por nombre dentro de cada tipo. */
 export async function loadCatalog(source: GameSource, { base }: GameLayout): Promise<CatalogItem[]> {
   const [tables, texts] = await Promise.all([
-    readNamed(source, `${base}loc/arc/resident.arc`, (name) => /^table\\(weapon\d\dBaseData|armorSeriesData)$/.test(name)),
+    readNamed(source, `${base}loc/arc/resident.arc`, (name) => TABLES.test(name)),
     readAllTexts(source, base),
   ]);
 
@@ -191,13 +200,14 @@ export async function loadCatalog(source: GameSource, { base }: GameLayout): Pro
 
   const armor = tables.get('table\\armorSeriesData');
   if (armor) {
+    const colors = readColors(tables.get('table\\equipBaseColorData') ?? new Uint8Array());
     const sexes = await Promise.all(
       (['m', 'f'] as const).map(async (sex) => {
         const folders = await source.list(`${base}arc/player/com/${sex}`);
         return { sex, models: new Set(folders.map((folder) => folder.name)) };
       }),
     );
-    for (const [model, draft] of readArmor(armor, texts('armorSeriesData'))) {
+    for (const [model, draft] of readArmor(armor, texts('armorSeriesData'), colors)) {
       const files = sexes
         .filter(({ models }) => models.has(model))
         .flatMap(({ sex }) => PARTS.map((part) => ({ path: `arc/player/com/${sex}/${model}/${part.id}.arc`, part: part.id, sex })));

@@ -13,7 +13,6 @@ import {
   MeshLambertMaterial,
   RepeatWrapping,
   SRGBColorSpace,
-  type Material,
 } from 'three';
 import type { Picture } from '../formats/bytes.ts';
 import type { ItemMesh, ItemModel } from '../game/item.ts';
@@ -23,6 +22,8 @@ export interface BuiltItem {
   parts: { model: ItemModel; group: Group }[];
   /** Las texturas de la tarjeta gráfica, por identificador. */
   textures: Map<string, DataTexture>;
+  /** Tiñe las partes que tiñe el juego. `colorOf` dice el color de cada modelo. */
+  tint(colorOf: (model: ItemModel) => string): void;
   /** Libera la memoria de la tarjeta gráfica: three.js no lo hace solo. */
   dispose(): void;
 }
@@ -58,7 +59,7 @@ function toGeometry(mesh: ItemMesh): BufferGeometry {
   return geometry;
 }
 
-function toMaterial(mesh: ItemMesh, map: DataTexture): Material {
+function toMaterial(mesh: ItemMesh, map: DataTexture): MeshLambertMaterial | MeshBasicMaterial {
   const common = { map, side: DoubleSide, vertexColors: mesh.alphas !== null };
   switch (mesh.blend) {
     case 'solid':
@@ -79,6 +80,7 @@ const DRAW_ORDER = { solid: 0, cutout: 0, alpha: 1, add: 2 };
 export function buildItem(models: ItemModel[]): BuiltItem {
   const textures = new Map<string, DataTexture>();
   const disposables: { dispose(): void }[] = [];
+  const tinted: { model: ItemModel; material: MeshLambertMaterial | MeshBasicMaterial }[] = [];
   const parts = models.map((model) => {
     const group = new Group();
     for (const mesh of model.meshes) {
@@ -91,16 +93,21 @@ export function buildItem(models: ItemModel[]): BuiltItem {
       const material = toMaterial(mesh, texture);
       const object = new Mesh(geometry, material);
       object.renderOrder = DRAW_ORDER[mesh.blend];
-      // Para saber, al hacer clic, qué textura hay debajo.
-      object.userData.mesh = mesh;
+      // Para saber, al hacer clic, qué hay debajo.
+      object.userData = { mesh, model };
       group.add(object);
       disposables.push(geometry, material);
+      if (mesh.tinted) tinted.push({ model, material });
     }
     return { model, group };
   });
   return {
     parts,
     textures,
+    tint(colorOf) {
+      // `color` multiplica la textura con luz lineal, que es justo lo que hace el juego.
+      for (const { model, material } of tinted) material.color.set(colorOf(model));
+    },
     dispose() {
       for (const item of [...disposables, ...textures.values()]) item.dispose();
     },

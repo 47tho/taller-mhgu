@@ -19,12 +19,12 @@ Copia `.env.example` como `.env.local` y pon en `MHGU_DIR` la carpeta de tu jueg
 Todo el programa es este recorrido. Si sabes en qué paso está lo que quieres tocar, ya sabes qué archivo abrir.
 
 1. **Eliges la carpeta** (`src/app/folder.ts`). El resto del programa no sabe si los archivos vienen del disco, del servidor de desarrollo o de la memoria: solo ve un `GameSource` (`src/game/source.ts`).
-2. **Se hace la lista** (`src/game/catalog.ts`) con las tablas del juego: qué modelo usa cada arma y cómo se llama.
+2. **Se hace la lista** (`src/game/catalog.ts`) con las tablas del juego: qué modelo usa cada arma, cómo se llama y, en las armaduras, de qué color sale teñida.
 3. **Se abre la pieza** (`src/game/item.ts`). `src/game/mods.ts` junta el archivo del juego con los de tus mods, en el mismo orden que el juego, para partir de lo que se ve de verdad.
 4. **Se saca la paleta** (`src/skin/palette.ts`): miles de puntos de la superficie, agrupados por colores parecidos.
 5. **Pintas.** Cada cambio es una acción de `src/skin/edits.ts`. No se guarda la imagen pintada, sino la receta: qué texturas y qué cambios.
 6. **Se calcula la textura** (`src/skin/color.ts`) y el visor la enseña (`src/viewer/stage.ts`).
-7. **Se crea el mod** (`src/skin/export.ts`): la textura se comprime como las del juego y se mete en un ZIP.
+7. **Se crea el mod** (`src/skin/export.ts`): la textura se comprime como las del juego y se mete en un ZIP. Si una armadura va sin pigmento, también su archivo de materiales.
 
 ## Quiero cambiar…
 
@@ -36,6 +36,7 @@ Todo el programa es este recorrido. Si sabes en qué paso está lo que quieres t
 | Cuántos colores tiene la paleta | `MAX_TONES`, en `src/skin/palette.ts` |
 | Lo suave que es el paso de un color a otro | `SOFTNESS`, en `src/skin/color.ts` |
 | Cómo se llama cada color | `src/skin/names.ts` |
+| Los tonos de armadura y sus nombres | `PIGMENTS`, en `src/game/pigments.ts` |
 | La luz o el ángulo del visor | `addLights`, en `src/viewer/stage.ts`, y `VIEW`, en `src/viewer/pose.ts` |
 | El texto del `LEEME.txt` del mod | `readme`, en `src/skin/export.ts` |
 | El equipo de ejemplo | `src/demo/gear.ts` |
@@ -99,7 +100,9 @@ Guarda y mira el taller: el control ya está, y con él deshacer, rehacer y el m
 ## Antes de tocar, conviene saber
 
 - **La transparencia no es transparencia.** En casi todas las piezas, ese canal de la textura guarda el brillo del metal. Por eso se conserva siempre tal cual, y por eso el PNG que descargas sale opaco.
-- **Los cambios no se modifican, se sustituyen.** `Edits` es un mapa que nunca se toca: cada acción crea otro. Gracias a eso, deshacer es volver al mapa anterior y React sabe qué ha cambiado.
+- **En una armadura, lo que ves no es solo la textura.** El juego multiplica algunas partes por el pigmento (`src/game/pigments.ts`), y el visor hace lo mismo. La textura que se guarda en el mod es siempre la de debajo, sin teñir.
+- **El visor no dibuja los reflejos.** Las partes que brillan mucho, como las mangas de Yukumo, se ven más oscuras en el taller que en el juego. El color que se guarda es el correcto.
+- **Los cambios no se modifican, se sustituyen.** `Edits` son dos listas que nunca se tocan, la de texturas cambiadas y la de piezas sin pigmento: cada acción crea otras. Gracias a eso, deshacer es volver a las anteriores y React sabe qué ha cambiado.
 - **La interfaz es gris a propósito.** El ojo juzga un color por los que tiene al lado. Con un marco azul, elegirías mal los naranjas.
 - **La lista solo dibuja las filas que se ven** (`src/app/use-visible-rows.ts`). Con las dos mil a la vez, cada movimiento de un control las repasaba todas y la pantalla iba a tirones.
 - **No subas archivos del juego.** `.gitignore` deja fuera los `.arc` y los `.zip`. Para enseñar el proyecto, usa el equipo de ejemplo.
@@ -111,6 +114,7 @@ De la más corta a la más larga.
 1. **Instalar el mod sin ZIP.** `showDirectoryPicker` también puede pedir permiso para escribir (`mode: 'readwrite'`). Sería un segundo botón junto a «Descargar» que copie la carpeta directamente en `mods`. Avisa antes si ya existe una con ese nombre.
 2. **Guardar borradores.** Como un cambio es una receta y no una imagen, ocupa muy poco. Se puede guardar en IndexedDB, donde ya se guarda la última carpeta (`src/app/folder.ts`), y ofrecerlo al volver.
 3. **Pintar encima del modelo.** Al hacer clic, `Stage` ya sabe qué píxel de la textura has tocado. Un pincel es repetir eso mientras arrastras y pintar en el dibujo propio.
-4. **Equipos con permisos.** Cuentas, equipos y papeles: quien administra invita y borra, quien edita crea skins y quien mira solo las descarga. Con Supabase bastan tres tablas (`teams`, `members` con el papel de cada persona y `skins`) y reglas de acceso por fila que comprueben el equipo y el papel. Al servidor sube solo la receta, nunca texturas del juego: cada persona la aplica sobre su propia copia.
-5. **Editar los textos del juego.** `src/formats/text.ts` ya los lee. Falta escribirlos conservando el resto del archivo.
-6. **Modelos hechos en Blender.** `src/formats/model.ts` ya los lee. Falta el camino contrario: importar un glTF y escribir las mallas en el formato del juego.
+4. **Ponerle cabeza al cazador.** Con un casco abierto se ve el cuello vacío. La cara y el pelo están en `arc/player/com/m/m_face000.arc` y `m_hair000.arc`, y `src/formats/model.ts` ya los lee. El pelo viene por mechones: los 12 bits bajos de la posición 4 de cada malla dicen a cuál pertenece. Falta averiguar cuáles esconde cada casco; la pista es la posición 120 de su ficha en `armorSeriesData`.
+5. **Equipos con permisos.** Cuentas, equipos y papeles: quien administra invita y borra, quien edita crea skins y quien mira solo las descarga. Con Supabase bastan tres tablas (`teams`, `members` con el papel de cada persona y `skins`) y reglas de acceso por fila que comprueben el equipo y el papel. Al servidor sube solo la receta, nunca texturas del juego: cada persona la aplica sobre su propia copia.
+6. **Editar los textos del juego.** `src/formats/text.ts` ya los lee. Falta escribirlos conservando el resto del archivo.
+7. **Modelos hechos en Blender.** `src/formats/model.ts` ya los lee. Falta el camino contrario: importar un glTF y escribir las mallas en el formato del juego.

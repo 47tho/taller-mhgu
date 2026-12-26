@@ -4,10 +4,11 @@ import { ENTRY } from '../formats/arc.ts';
 import { viewOf } from '../formats/bytes.ts';
 import { createTexts } from '../formats/text.ts';
 import { createTexture } from '../formats/texture.ts';
-import { PARTS, type PartId } from '../game/catalog.ts';
+import { PARTS, type PartId, type Sex } from '../game/catalog.ts';
+import { PIGMENTS } from '../game/pigments.ts';
 import { FilesSource } from '../game/source.ts';
-import { createArc, createMaterials, createModel } from './files.ts';
-import { mallet, practiceArmor, swordAndShield, type DemoGear } from './gear.ts';
+import { createArc, createMaterials, createModel, type DemoMaterial } from './files.ts';
+import { mallet, practiceArmor, swordAndShield, TINTED, type DemoGear } from './gear.ts';
 
 const BC3 = 23;
 
@@ -16,10 +17,14 @@ export function packGear(gear: DemoGear, folder: string, textureName: string): U
   const texture = `${folder}\\${textureName}_BM`;
   return createArc([
     { name: texture, type: ENTRY.texture, data: createTexture(gear.texture, BC3) },
-    ...gear.models.flatMap(({ name, meshes }) => [
-      { name: `${folder}\\${name}`, type: ENTRY.material, data: createMaterials([{ name: `mat_${name}`, texture }]) },
-      { name: `${folder}\\${name}`, type: ENTRY.model, data: createModel([`mat_${name}`], meshes) },
-    ]),
+    ...gear.models.flatMap(({ name, meshes }) => {
+      const materials: DemoMaterial[] = [{ name: `mat_${name}`, texture }];
+      if (meshes.some((mesh) => mesh.material === TINTED)) materials.push({ name: `mat_${name}_sym`, texture, tinted: true });
+      return [
+        { name: `${folder}\\${name}`, type: ENTRY.material, data: createMaterials(materials) },
+        { name: `${folder}\\${name}`, type: ENTRY.model, data: createModel(materials.map((material) => material.name), meshes) },
+      ];
+    }),
   ]);
 }
 
@@ -40,6 +45,8 @@ export interface ArmorRow {
   model: number;
   blademaster: boolean;
   gunner: boolean;
+  /** Para cada cuerpo que la puede llevar, el puesto de su pigmento en la tabla de colores. */
+  pigments?: Partial<Record<Sex, number>>;
 }
 
 export function armorTable(rows: ArmorRow[]): Uint8Array {
@@ -47,10 +54,25 @@ export function armorTable(rows: ArmorRow[]): Uint8Array {
   const out = new Uint8Array(8 + record * rows.length);
   const view = viewOf(out);
   view.setUint32(4, rows.length, true);
-  rows.forEach(({ model, blademaster, gunner }, i) => {
-    view.setUint16(8 + record * i + 11, model, true);
-    out[8 + record * i + 15] = Number(blademaster);
-    out[8 + record * i + 16] = Number(gunner);
+  rows.forEach(({ model, blademaster, gunner, pigments = {} }, i) => {
+    const at = 8 + record * i;
+    view.setUint16(at + 11, model, true);
+    out[at + 15] = Number(blademaster);
+    out[at + 16] = Number(gunner);
+    (['m', 'f'] as const).forEach((sex, s) => {
+      out[at + 13 + s] = Number(sex in pigments);
+      out[at + 116 + 3 * s] = pigments[sex] ?? 0;
+    });
+  });
+  return out;
+}
+
+/** Tabla de los colores con los que tiñe el juego, en `#rrggbb`. */
+export function colorTable(colors: string[]): Uint8Array {
+  const out = new Uint8Array(8 + 3 * colors.length);
+  colors.forEach((color, i) => {
+    const value = Number.parseInt(color.slice(1), 16);
+    out.set([value >> 16, (value >> 8) & 255, value & 255], 8 + 3 * i);
   });
   return out;
 }
@@ -58,6 +80,9 @@ export function armorTable(rows: ArmorRow[]): Uint8Array {
 /** Los textos de cada arma: nombre y descripción de sus tres formas. */
 const weaponTexts = (names: string[]): string[] => names.flatMap((name) => [name, '']);
 const armorTexts = (pieces: string[]): string[] => [...pieces, ...pieces.map(() => '')];
+
+/** Sin teñir, los del menú y el granate de la armadura de aprendiz. */
+const COLORS = ['#ffffff', ...PIGMENTS.map(({ color }) => color), '#b22e2d'];
 
 const ARMOR_PIECES: Record<PartId, string> = {
   helm: 'Yelmo de aprendiz',
@@ -96,7 +121,8 @@ export function createDemo(): FilesSource {
     createArc([
       table('weapon01BaseData', weaponTable([[0, 0], [1, 1]])),
       table('weapon02BaseData', weaponTable([[0, 0], [1, 1]])),
-      table('armorSeriesData', armorTable([{ model: 1, blademaster: true, gunner: true }])),
+      table('armorSeriesData', armorTable([{ model: 1, blademaster: true, gunner: true, pigments: { m: 13, f: 13 } }])),
+      table('equipBaseColorData', colorTable(COLORS)),
     ]);
   const names = () =>
     createArc([

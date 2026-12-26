@@ -105,6 +105,8 @@ export interface DemoMaterial {
   texture: string;
   /** Umbral de recorte, de 0 a 255. Sin él, el material es opaco. */
   cutoff?: number;
+  /** El juego lo tiñe con el pigmento de la armadura. */
+  tinted?: boolean;
 }
 
 export function createMaterials(materials: DemoMaterial[]): Uint8Array {
@@ -120,12 +122,12 @@ export function createMaterials(materials: DemoMaterial[]): Uint8Array {
     view.setUint32(texturesAt + 76 * i, ENTRY.texture, true);
     writeString(out, texturesAt + 76 * i + 12, name);
   });
-  materials.forEach(({ name, texture, cutoff }, i) => {
+  materials.forEach(({ name, texture, cutoff, tinted }, i) => {
     const at = materialsAt + 60 * i;
     const command = commandsAt + 12 * i;
     view.setUint32(at + 4, jamCrc(name), true);
     view.setUint32(at + 12, 0x62b2d186, true);
-    view.setUint32(at + 24, 1, true);
+    view.setUint32(at + 24, tinted ? 0x00200001 : 1, true);
     view.setUint32(at + 28, cutoff === undefined ? 0 : 0x01000000 | (cutoff << 8), true);
     view.setUint32(at + 52, command, true);
     view.setUint32(command, 3, true);

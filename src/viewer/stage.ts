@@ -13,6 +13,7 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { Picture } from '../formats/bytes.ts';
 import type { ItemMesh, ItemModel, ItemTexture } from '../game/item.ts';
+import { NO_PIGMENT } from '../game/pigments.ts';
 import { buildItem, replacePicture, type BuiltItem } from './build.ts';
 import { arrangeWeapon, fitCamera, VIEW } from './pose.ts';
 
@@ -24,6 +25,8 @@ export interface Hit {
   /** Píxel de la textura, contado desde arriba a la izquierda. */
   x: number;
   y: number;
+  /** Se está viendo teñido por el pigmento, y no con el color de su textura. */
+  isTinted: boolean;
 }
 
 /** Luz de estudio. Las intensidades están escogidas para que un blanco de la textura se vea blanco. */
@@ -54,6 +57,7 @@ export class Stage {
   private built: BuiltItem | null = null;
   private kind: Kind = 'weapon';
   private readonly shown = new Map<string, Picture>();
+  private tints: ReadonlyMap<string, string> = new Map();
   private frame = 0;
   /** Píxeles que tapan el título y los botones, por arriba y por abajo. */
   private covered = { top: 0, bottom: 0 };
@@ -106,6 +110,13 @@ export class Stage {
     this.invalidate();
   }
 
+  /** El color con el que se tiñe cada modelo, por nombre. Los que no están se quedan con el de su textura. */
+  setTints(tints: ReadonlyMap<string, string>): void {
+    this.tints = tints;
+    this.built?.tint((model) => this.tintOf(model));
+    this.invalidate();
+  }
+
   setBackground(color: string): void {
     this.scene.background = new Color(color);
     this.invalidate();
@@ -151,6 +162,10 @@ export class Stage {
 
   private visibleObjects(): Object3D[] {
     return (this.built?.parts ?? []).filter(({ group }) => group.visible).map(({ group }) => group);
+  }
+
+  private tintOf(model: ItemModel): string {
+    return this.tints.get(model.name) ?? NO_PIGMENT;
   }
 
   private clear(): void {
@@ -200,14 +215,14 @@ export class Stage {
     const ray = new Raycaster();
     ray.setFromCamera(point, this.camera);
     for (const { object, uv } of ray.intersectObjects(this.visibleObjects(), true)) {
-      const mesh = object.userData.mesh as ItemMesh;
+      const { mesh, model } = object.userData as { mesh: ItemMesh; model: ItemModel };
       if (!uv || mesh.blend === 'add') continue;
       const { width, height, data } = mesh.texture.picture;
       const x = Math.floor((uv.x - Math.floor(uv.x)) * width);
       const y = Math.floor((uv.y - Math.floor(uv.y)) * height);
       // En las piezas recortadas, un hueco no cuenta: se mira lo que hay detrás.
       const isHole = mesh.blend === 'cutout' && data[(y * width + x) * 4 + 3] / 255 < mesh.cutoff;
-      if (!isHole) return { texture: mesh.texture, x, y };
+      if (!isHole) return { texture: mesh.texture, x, y, isTinted: mesh.tinted && this.tintOf(model) !== NO_PIGMENT };
     }
     return null;
   }

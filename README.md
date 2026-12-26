@@ -12,8 +12,9 @@ Un editor web para cambiarles los colores a las armas y armaduras de *Monster Hu
 - **Lee el juego desde el navegador.** Abre los archivos originales (modelos, texturas y nombres) sin convertir nada antes. No sube nada: en la versión publicada, el propio navegador tiene prohibido conectarse a ningún sitio.
 - **Sabe de qué colores está hecha cada pieza.** Mira la superficie del modelo, saca una paleta de hasta cinco colores y deja cambiar cada uno por separado, sin perder las luces, las sombras ni las vetas pintadas.
 - **Parte de lo que ya llevas puesto.** Si tienes mods, empieza por la textura que el juego usa de verdad; por ejemplo, la de un pack HD.
+- **Enseña las armaduras teñidas, como en el juego.** El juego les pone un pigmento encima. Aquí ves el de fábrica, pruebas los doce del menú o cualquier otro y, si quieres que se vean siempre tus colores, haces que el juego no la tiña.
 - **Acepta tu propio dibujo.** Descargas la textura, la pintas en el programa que quieras y la vuelves a poner.
-- **Crea mods pequeños.** Llevan solo la textura cambiada, así que conviven con otros mods y no reparten el resto del juego.
+- **Crea mods pequeños.** Llevan solo lo que has cambiado, así que conviven con otros mods y no reparten el resto del juego.
 
 Funciona con el port de PC, [MHGURecomp](https://github.com/morerokk/MHGURecomp). En él encuentra más de dos mil armas y armaduras, con sus nombres en español.
 
@@ -54,7 +55,9 @@ TypeScript, React y three.js. No hay servidor: todo ocurre en la página.
 
 ## Estado
 
-Es la versión 0.1. Está probado con MHGU 1.4.0 y MHGURecomp 0.23.5, en Edge. Firefox y Safari no dejan abrir una carpeta de la misma forma; para ellos hay un modo alternativo, todavía sin probar en esos navegadores.
+Es la versión 0.2. Está probado con MHGU 1.4.0 y MHGURecomp 0.23.5, en Edge. Firefox y Safari no dejan abrir una carpeta de la misma forma; para ellos hay un modo alternativo, todavía sin probar en esos navegadores.
+
+El visor no enseña la cabeza del cazador ni los reflejos: las partes muy brillantes se ven más oscuras que en el juego.
 
 ## Avisos
 

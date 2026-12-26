@@ -1,4 +1,5 @@
 import type { Picture } from '../formats/bytes.ts';
+import { ARMOR } from '../game/catalog.ts';
 import type { ItemTexture } from '../game/item.ts';
 import type { OpenedItem } from '../app/use-opened-item.ts';
 import { WHOLE, type EditorView } from '../app/use-editor-view.ts';
@@ -10,6 +11,7 @@ import { AdjustAll } from './AdjustAll.tsx';
 import { Choice } from './Choice.tsx';
 import { OwnImage } from './OwnImage.tsx';
 import { Palette } from './Palette.tsx';
+import { PigmentPicker } from './PigmentPicker.tsx';
 import { TonePicker } from './TonePicker.tsx';
 
 interface Props {
@@ -19,17 +21,22 @@ interface Props {
   /** Texturas que se están viendo (en una armadura, las del sexo elegido). */
   visible: ItemTexture[];
   pictures: ReadonlyMap<string, Picture>;
+  /** El pigmento con el que sale de fábrica la armadura. */
+  factory: string;
   onView: (change: Partial<EditorView>) => void;
   onSpotlight: (tone: number | null) => void;
 }
 
 /** Los controles de la pieza abierta. */
-export function ColorPanel({ opened, skin, view, visible, pictures, onView, onSpotlight }: Props) {
-  const { edited, pieces } = opened;
+export function ColorPanel({ opened, skin, view, visible, pictures, factory, onView, onSpotlight }: Props) {
+  const { edited, loaded, pieces } = opened;
   const { edits, edit } = skin;
   const piece = pieces.find(({ id }) => id === view.scope);
   const textures = piece ? piece.textures : pieces.flatMap((other) => other.textures);
   const { change, isMixed, isChanged, hasOnlyImages } = summarize(edits, textures);
+  // Lo que el juego tiñe de lo que se está cambiando.
+  const tinted = loaded.tinted.filter(({ part }) => !piece || part === piece.id);
+  const untinted = tinted.filter(({ id }) => edits.untinted.has(id));
   const shown = textures.filter((texture) => visible.includes(texture));
   const tone = view.tone === null ? undefined : edited.palette[view.tone];
 
@@ -46,7 +53,13 @@ export function ColorPanel({ opened, skin, view, visible, pictures, onView, onSp
           value={piece ? piece.id : WHOLE}
           options={[
             { id: WHOLE, name: 'Todo' },
-            ...pieces.map(({ id, name, textures: own }) => ({ id, name, isChanged: own.some((texture) => edits.has(texture.id)) })),
+            ...pieces.map(({ id, name, textures: own }) => ({
+              id,
+              name,
+              isChanged:
+                own.some((texture) => edits.textures.has(texture.id)) ||
+                loaded.tinted.some((file) => file.part === id && edits.untinted.has(file.id)),
+            })),
           ]}
           onChange={(scope) => onView({ scope })}
         />
@@ -72,6 +85,21 @@ export function ColorPanel({ opened, skin, view, visible, pictures, onView, onSp
         />
       )}
 
+      {tinted.length > 0 && (
+        <PigmentPicker
+          pigment={view.pigment}
+          factory={factory}
+          untinted={!untinted.length ? 'none' : untinted.length < tinted.length ? 'some' : 'all'}
+          onPigment={(pigment) => onView({ pigment })}
+          onTint={(isTinted) => edit({ type: 'tint', item: edited, files: tinted, isTinted })}
+        />
+      )}
+      {!tinted.length && opened.item.category === ARMOR && (
+        <p className="hint">
+          El juego no tiñe {piece ? 'esta parte' : 'esta armadura'}: el tono que elijas en casa no le cambia nada.
+        </p>
+      )}
+
       <AdjustAll change={change} onChange={(values) => edit({ type: 'adjust', item: edited, textures, values })} />
 
       <section className="group">
@@ -86,7 +114,7 @@ export function ColorPanel({ opened, skin, view, visible, pictures, onView, onSp
               key={shown[0].id}
               texture={shown[0]}
               picture={pictures.get(shown[0].id) ?? shown[0].picture}
-              image={edits.get(shown[0].id)?.image ?? null}
+              image={edits.textures.get(shown[0].id)?.image ?? null}
               onChange={(image) => edit({ type: 'image', item: edited, texture: shown[0], image })}
             />
           </>
@@ -98,8 +126,8 @@ export function ColorPanel({ opened, skin, view, visible, pictures, onView, onSp
       <button
         type="button"
         className="button"
-        disabled={!isChanged}
-        onClick={() => edit({ type: 'reset', textureIds: textures.map((texture) => texture.id) })}
+        disabled={!isChanged && !untinted.length}
+        onClick={() => edit({ type: 'reset', ids: [...textures, ...tinted].map(({ id }) => id) })}
       >
         {piece ? 'Quitar los cambios de esta parte' : 'Quitar todos los cambios de esta pieza'}
       </button>

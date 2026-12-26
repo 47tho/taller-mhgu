@@ -8,8 +8,10 @@ import { SourcePanel } from '../components/SourcePanel.tsx';
 import { StageView } from '../components/StageView.tsx';
 import type { Picture } from '../formats/bytes.ts';
 import type { Sex } from '../game/catalog.ts';
+import { factoryPigment, NO_PIGMENT } from '../game/pigments.ts';
 import { currentPicture, spotlight } from '../skin/bake.ts';
 import { nearestTone } from '../skin/palette.ts';
+import { editedItems } from '../skin/summary.ts';
 import { ThumbnailMaker } from '../viewer/thumbnails.ts';
 import type { Hit } from '../viewer/stage.ts';
 import { useEditorView, WHOLE } from './use-editor-view.ts';
@@ -72,18 +74,27 @@ export function App() {
       }),
     );
   }, [opened, visible, edits, isComparing, spotlit]);
+  const factory = opened ? factoryPigment(opened.item, sex) : NO_PIGMENT;
+  const pigment = view.pigment ?? factory;
+  const { untinted } = edits;
+  const tints = useMemo(() => {
+    const files = (opened?.loaded.tinted ?? []).filter(({ id }) => isComparing || !untinted.has(id));
+    return new Map(files.map(({ id }) => [id, pigment]));
+  }, [opened, untinted, isComparing, pigment]);
   // Mientras se mueve un control cambian los valores, pero no la lista de piezas cambiadas: así la biblioteca no se repasa.
-  const changedKey = [...new Set([...skin.edits.values()].map((edit) => edit.item.id))].join(' ');
+  const changedKey = editedItems(skin.edits)
+    .map(({ id }) => id)
+    .join(' ');
   const changedIds = useMemo(() => new Set(changedKey.split(' ')), [changedKey]);
 
   const pick = useCallback(
-    ({ texture, x, y }: Hit) => {
+    ({ texture, x, y, isTinted }: Hit) => {
       if (!opened) return;
       if (!texture.editable) {
         setNotice('Esa parte no se puede cambiar: su textura la usan muchas otras piezas.');
         return;
       }
-      setNotice(null);
+      setNotice(isTinted ? 'Esa parte la tiñe el pigmento. Para que mande tu color, marca «Que el juego no la tiña».' : null);
       const { data, width } = texture.picture;
       const at = (y * width + x) * 4;
       const tone = nearestTone(opened.edited.palette, data[at], data[at + 1], data[at + 2]);
@@ -121,6 +132,7 @@ export function App() {
         error={error}
         sex={sex}
         pictures={pictures}
+        tints={tints}
         isComparing={isComparing}
         canCompare={opened !== null && changedIds.has(opened.item.id)}
         notice={notice}
@@ -138,6 +150,7 @@ export function App() {
               view={view}
               visible={visible}
               pictures={pictures}
+              factory={factory}
               onView={updateView}
               onSpotlight={setSpotlit}
             />

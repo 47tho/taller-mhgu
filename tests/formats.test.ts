@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createArc, createMaterials, createModel } from '../src/demo/files.ts';
 import { ENTRY, readArc, repack, unpack, writeArc } from '../src/formats/arc.ts';
 import { floatToHalf, halfToFloat, jamCrc, viewOf } from '../src/formats/bytes.ts';
-import { findMaterial, readMaterials } from '../src/formats/materials.ts';
+import { findMaterial, readMaterials, withoutTint } from '../src/formats/materials.ts';
 import { readModel } from '../src/formats/model.ts';
 import { tile, tiledSize, untile } from '../src/formats/swizzle.ts';
 import { createTexts, readTexts } from '../src/formats/text.ts';
@@ -130,9 +130,21 @@ describe('modelos y materiales', () => {
         { name: 'mat_b', texture: 'weapon\\b_BM', cutoff: 51 },
       ]),
     );
-    expect(findMaterial(materials, 'mat_a')).toEqual({ texture: 'weapon\\a_BM', blend: 'solid', cutoff: 0 });
-    expect(findMaterial(materials, 'mat_b')).toEqual({ texture: 'weapon\\b_BM', blend: 'cutout', cutoff: 0.2 });
+    expect(findMaterial(materials, 'mat_a')).toEqual({ texture: 'weapon\\a_BM', blend: 'solid', cutoff: 0, tinted: false });
+    expect(findMaterial(materials, 'mat_b')).toEqual({ texture: 'weapon\\b_BM', blend: 'cutout', cutoff: 0.2, tinted: false });
     expect(findMaterial(materials, 'otro')).toBeUndefined();
+  });
+
+  it('quita la orden de teñir y no toca nada más', () => {
+    const list = [
+      { name: 'tela', texture: 'player\\a_BM', tinted: true },
+      { name: 'metal', texture: 'player\\a_BM' },
+    ];
+    const file = createMaterials(list);
+    expect(findMaterial(readMaterials(file), 'tela')).toMatchObject({ tinted: true, texture: 'player\\a_BM' });
+    expect(findMaterial(readMaterials(file), 'metal')?.tinted).toBe(false);
+    expect(withoutTint(file)).toEqual(createMaterials(list.map((material) => ({ ...material, tinted: false }))));
+    expect(file).toEqual(createMaterials(list));
   });
 });
 

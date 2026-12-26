@@ -1,7 +1,7 @@
-// El trabajo que lleva hecho la persona: qué texturas ha cambiado y cómo. Es un mapa que nunca se modifica (cada
-// cambio crea otro), para que React sepa cuándo volver a pintar y para poder deshacer.
+// El trabajo que lleva hecho la persona: qué texturas ha cambiado, cómo, y qué piezas no quiere que tiña el juego. Nunca
+// se modifica (cada cambio crea otro), para que React sepa cuándo volver a pintar y para poder deshacer.
 import type { Picture } from '../formats/bytes.ts';
-import type { ItemTexture } from '../game/item.ts';
+import type { ItemEntry, ItemTexture } from '../game/item.ts';
 import { isNeutral, NO_CHANGE, toneFor, type ColorChange } from './color.ts';
 import { fromHex } from './lab.ts';
 import type { Tone } from './palette.ts';
@@ -27,15 +27,31 @@ export interface SkinEdit {
   image: OwnImage | null;
 }
 
-/** Cambios por identificador de textura. Solo están las que se han tocado. */
-export type Edits = ReadonlyMap<string, SkinEdit>;
+/** Una pieza de armadura que el juego ya no teñirá con el pigmento. */
+export interface Untinted {
+  item: EditedItem;
+  /** Su archivo de materiales, que es donde está la orden de teñir. */
+  file: ItemEntry;
+}
+
+/** Todo por identificador, y solo lo que se ha tocado. */
+export interface Edits {
+  textures: ReadonlyMap<string, SkinEdit>;
+  untinted: ReadonlyMap<string, Untinted>;
+}
+
+export const NO_EDITS: Edits = { textures: new Map(), untinted: new Map() };
+
+export const isEmpty = ({ textures, untinted }: Edits): boolean => !textures.size && !untinted.size;
 
 export type EditAction =
   | { type: 'adjust'; item: EditedItem; textures: ItemTexture[]; values: Partial<Omit<ColorChange, 'tones'>> }
   /** `color` es el que se quiere ver, en `#rrggbb`; `null` devuelve el tono al color del juego. */
   | { type: 'tone'; item: EditedItem; textures: ItemTexture[]; tone: number; color: string | null }
   | { type: 'image'; item: EditedItem; texture: ItemTexture; image: OwnImage | null }
-  | { type: 'reset'; textureIds: string[] }
+  | { type: 'tint'; item: EditedItem; files: ItemEntry[]; isTinted: boolean }
+  /** `ids` son de texturas y de archivos de materiales. */
+  | { type: 'reset'; ids: string[] }
   | { type: 'remove-item'; itemId: string };
 
 function setTone(change: ColorChange, tone: number, color: string | null): ColorChange {
@@ -45,37 +61,46 @@ function setTone(change: ColorChange, tone: number, color: string | null): Color
   return { ...change, tones };
 }
 
-export function applyAction(edits: Edits, action: EditAction): Edits {
-  const next = new Map(edits);
+function without<T>(map: ReadonlyMap<string, T>, isGone: (id: string, value: T) => boolean): ReadonlyMap<string, T> {
+  return new Map([...map].filter(([id, value]) => !isGone(id, value)));
+}
 
-  function update(item: EditedItem, texture: ItemTexture, change: (edit: SkinEdit) => Partial<SkinEdit>) {
-    const current = edits.get(texture.id) ?? { item, texture, change: NO_CHANGE, image: null };
-    const edit = { ...current, ...change(current) };
-    if (isNeutral(edit.change) && !edit.image) next.delete(texture.id);
-    else next.set(texture.id, edit);
+export function applyAction(edits: Edits, action: EditAction): Edits {
+  function update(textures: ItemTexture[], item: EditedItem, change: (edit: SkinEdit) => Partial<SkinEdit>): Edits {
+    const next = new Map(edits.textures);
+    for (const texture of textures) {
+      const current = next.get(texture.id) ?? { item, texture, change: NO_CHANGE, image: null };
+      const edit = { ...current, ...change(current) };
+      if (isNeutral(edit.change) && !edit.image) next.delete(texture.id);
+      else next.set(texture.id, edit);
+    }
+    return { ...edits, textures: next };
   }
 
   switch (action.type) {
     case 'adjust':
-      for (const texture of action.textures) {
-        update(action.item, texture, ({ change }) => ({ change: { ...change, ...action.values } }));
-      }
-      return next;
+      return update(action.textures, action.item, ({ change }) => ({ change: { ...change, ...action.values } }));
     case 'tone':
-      for (const texture of action.textures) {
-        update(action.item, texture, ({ change }) => ({ change: setTone(change, action.tone, action.color) }));
-      }
-      return next;
+      return update(action.textures, action.item, ({ change }) => ({ change: setTone(change, action.tone, action.color) }));
     case 'image':
       // Los colores elegidos eran para el dibujo anterior: con otro dibujo se empieza de cero.
-      update(action.item, action.texture, () => ({ image: action.image, change: NO_CHANGE }));
-      return next;
-    case 'reset':
-      for (const id of action.textureIds) next.delete(id);
-      return next;
-    case 'remove-item':
-      for (const [id, edit] of edits) if (edit.item.id === action.itemId) next.delete(id);
-      return next;
+      return update([action.texture], action.item, () => ({ image: action.image, change: NO_CHANGE }));
+    case 'tint': {
+      const untinted = new Map(edits.untinted);
+      for (const file of action.files) {
+        if (action.isTinted) untinted.delete(file.id);
+        else untinted.set(file.id, { item: action.item, file });
+      }
+      return { ...edits, untinted };
+    }
+    case 'reset': {
+      const isGone = (id: string) => action.ids.includes(id);
+      return { textures: without(edits.textures, isGone), untinted: without(edits.untinted, isGone) };
+    }
+    case 'remove-item': {
+      const isGone = (_: string, { item }: { item: EditedItem }) => item.id === action.itemId;
+      return { textures: without(edits.textures, isGone), untinted: without(edits.untinted, isGone) };
+    }
   }
 }
 
@@ -95,7 +120,7 @@ export type HistoryAction =
   | { type: 'redo' }
   | { type: 'start-over' };
 
-export const EMPTY_HISTORY: History = { past: [], present: new Map(), future: [], last: { key: '', time: 0 } };
+export const EMPTY_HISTORY: History = { past: [], present: NO_EDITS, future: [], last: { key: '', time: 0 } };
 
 const MAX_STEPS = 100;
 const SAME_MOVE_MS = 700;

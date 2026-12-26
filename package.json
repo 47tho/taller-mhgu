@@ -1,6 +1,6 @@
 {
   "name": "taller-mhgu",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Taller web para crear skins de Monster Hunter Generations Ultimate: abre un arma o armadura de tu juego, cámbiale los colores y descarga el mod.",
   "license": "MIT",
   "private": true,

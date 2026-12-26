@@ -10,12 +10,6 @@
   align-items: center;
 }
 
-.tone-picker__head small {
-  color: var(--ink-soft);
-  font-size: inherit;
-  font-weight: 400;
-}
-
 .tone-picker input[type='color'] {
   width: 56px;
   height: 32px;

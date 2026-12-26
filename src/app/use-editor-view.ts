@@ -10,6 +10,8 @@ export interface EditorView {
   scope: string;
   /** Color de la paleta elegido. */
   tone: number | null;
+  /** Pigmento con el que se ve la armadura, o `null` si es el de fábrica. */
+  pigment: string | null;
 }
 
 /** El color más vivo de la pieza: es el que más apetece cambiar primero, y se nota en cuanto se toca. */
@@ -27,11 +29,11 @@ function liveliest(palette: Tone[]): number | null {
 export function useEditorView(opened: OpenedItem | null): [EditorView, (change: Partial<EditorView>) => void] {
   const [state, setState] = useState<{ opened: OpenedItem | null; view: EditorView }>({
     opened: null,
-    view: { scope: WHOLE, tone: null },
+    view: { scope: WHOLE, tone: null, pigment: null },
   });
   let { view } = state;
   if (state.opened !== opened) {
-    view = { scope: WHOLE, tone: opened ? liveliest(opened.edited.palette) : null };
+    view = { scope: WHOLE, tone: opened ? liveliest(opened.edited.palette) : null, pigment: null };
     setState({ opened, view });
   }
   const update = useCallback(

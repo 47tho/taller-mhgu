@@ -4,20 +4,20 @@ import { createDemo } from '../src/demo/index.ts';
 import { ENTRY, readArc, unpack } from '../src/formats/arc.ts';
 import type { Picture } from '../src/formats/bytes.ts';
 import { decodeTexture, readTextureInfo } from '../src/formats/texture.ts';
-import { loadCatalog } from '../src/game/catalog.ts';
-import { loadItem, type LoadedItem } from '../src/game/item.ts';
+import { loadCatalog, type CatalogItem } from '../src/game/catalog.ts';
+import { loadItem, type LoadedItem, type OpenArc } from '../src/game/item.ts';
 import { findLayout } from '../src/game/layout.ts';
 import { listMods, openActiveArc } from '../src/game/mods.ts';
-import { FilesSource } from '../src/game/source.ts';
+import { FilesSource, type GameSource } from '../src/game/source.ts';
 import { bake } from '../src/skin/bake.ts';
 import { changedTone, NO_CHANGE, Recolorer, toneFor } from '../src/skin/color.ts';
-import { applyAction, EMPTY_HISTORY, historyReducer, type EditedItem, type Edits } from '../src/skin/edits.ts';
+import { applyAction, EMPTY_HISTORY, historyReducer, isEmpty, NO_EDITS, type EditedItem, type Edits } from '../src/skin/edits.ts';
 import { buildMod, folderName } from '../src/skin/export.ts';
 import { hexToHsl, hslToHex } from '../src/skin/hsl.ts';
 import { fromHex, toHex } from '../src/skin/lab.ts';
 import { colorName } from '../src/skin/names.ts';
 import { findPalette, nearestTone, type Tone } from '../src/skin/palette.ts';
-import { editedItems, summarize } from '../src/skin/summary.ts';
+import { editedItems, summarize, untintedParts } from '../src/skin/summary.ts';
 import { alphaOf, colorError, sample } from './helpers.ts';
 
 const tone = (hex: string, share: number): Tone => ({ center: fromHex(hex), color: fromHex(hex), hex, share });
@@ -113,10 +113,15 @@ describe('cambiar colores', () => {
   });
 });
 
+async function demoItem(id: string): Promise<CatalogItem> {
+  const demo = createDemo();
+  return (await loadCatalog(demo, (await findLayout(demo))!)).find((candidate) => candidate.id === id)!;
+}
+
 async function openDemo(id: string): Promise<{ loaded: LoadedItem; item: EditedItem }> {
   const demo = createDemo();
   const layout = (await findLayout(demo))!;
-  const entry = (await loadCatalog(demo, layout)).find((candidate) => candidate.id === id)!;
+  const entry = await demoItem(id);
   const loaded = await loadItem(entry, (path) => openActiveArc(demo, layout, [], path));
   const palette = findPalette(loaded.models.flatMap((model) => model.meshes));
   return { loaded, item: { id, title: entry.title, category: entry.category, palette } };
@@ -147,39 +152,38 @@ describe('cambios de la persona', () => {
   it('guarda solo lo que cambia, y al volver a cero lo olvida', async () => {
     const { loaded, item } = await openDemo('w01/001');
     const textures = loaded.textures;
-    let edits: Edits = new Map();
-    edits = applyAction(edits, { type: 'tone', item, textures, tone: 0, color: '#112233' });
+    let edits = applyAction(NO_EDITS, { type: 'tone', item, textures, tone: 0, color: '#112233' });
     edits = applyAction(edits, { type: 'adjust', item, textures, values: { hue: 20 } });
-    expect(edits.get(textures[0].id)?.change).toEqual({ ...NO_CHANGE, tones: { 0: fromHex('#112233') }, hue: 20 });
+    expect(edits.textures.get(textures[0].id)?.change).toEqual({ ...NO_CHANGE, tones: { 0: fromHex('#112233') }, hue: 20 });
     edits = applyAction(edits, { type: 'tone', item, textures, tone: 0, color: null });
     edits = applyAction(edits, { type: 'adjust', item, textures, values: { hue: 0 } });
-    expect(edits.size).toBe(0);
+    expect(isEmpty(edits)).toBe(true);
   });
 
   it('al poner un dibujo propio empieza de cero con los colores', async () => {
     const { loaded, item } = await openDemo('w01/001');
     const [texture] = loaded.textures;
     const image = { fileName: 'yo.png', picture: sample(256, 256) };
-    let edits = applyAction(new Map(), { type: 'adjust', item, textures: [texture], values: { hue: 90 } });
+    let edits = applyAction(NO_EDITS, { type: 'adjust', item, textures: [texture], values: { hue: 90 } });
     edits = applyAction(edits, { type: 'image', item, texture, image });
-    expect(bake(edits.get(texture.id)!).data).toEqual(image.picture.data);
+    expect(bake(edits.textures.get(texture.id)!).data).toEqual(image.picture.data);
     expect(summarize(edits, [texture])).toMatchObject({ isChanged: true, hasOnlyImages: true, change: NO_CHANGE });
   });
 
   it('avisa cuando las piezas tienen cambios distintos', async () => {
     const { loaded, item } = await openDemo('armor/001');
     const helmet = loaded.textures.filter(({ part }) => part === 'helm');
-    const edits = applyAction(new Map(), { type: 'adjust', item, textures: helmet, values: { hue: 90 } });
+    const edits = applyAction(NO_EDITS, { type: 'adjust', item, textures: helmet, values: { hue: 90 } });
     expect(summarize(edits, helmet).isMixed).toBe(false);
     expect(summarize(edits, loaded.textures)).toMatchObject({ isMixed: true, change: { hue: 90 } });
-    expect(editedItems(edits)).toEqual([{ item, count: 2 }]);
+    expect(editedItems(edits)).toEqual([item]);
   });
 
   it('deshace y rehace, y junta en un paso lo que se arrastra seguido', async () => {
     const { loaded, item } = await openDemo('w01/001');
     const move = (hue: number, time: number) =>
       ({ type: 'edit', time, action: { type: 'adjust', item, textures: loaded.textures, values: { hue } } }) as const;
-    const hueOf = (edits: Edits) => edits.get(loaded.textures[0].id)?.change.hue ?? 0;
+    const hueOf = (edits: Edits) => edits.textures.get(loaded.textures[0].id)?.change.hue ?? 0;
     let history = [move(10, 0), move(20, 100), move(30, 200), move(80, 5000)].reduce(historyReducer, EMPTY_HISTORY);
     expect(hueOf(history.present)).toBe(80);
     history = historyReducer(history, { type: 'undo' });
@@ -189,6 +193,77 @@ describe('cambios de la persona', () => {
     expect(historyReducer(history, { type: 'undo' })).toBe(history);
     history = historyReducer(history, { type: 'redo' });
     expect(hueOf(history.present)).toBe(30);
+  });
+});
+
+/** «Instala» el mod en la carpeta mods del ejemplo y devuelve cómo ve el juego cada archivo desde entonces. */
+async function install(zip: Record<string, Uint8Array<ArrayBuffer>>): Promise<OpenArc> {
+  const demo = createDemo();
+  const files = Object.entries(zip).map(([path, data]) => [`mods/${path}`, () => new Blob([data])] as const);
+  const mod = new FilesSource('con mod', new Map(files));
+  const both: GameSource = {
+    label: 'los dos',
+    open: async (path) => (await mod.open(path)) ?? demo.open(path),
+    list: async (path) => [...(await mod.list(path)), ...(await demo.list(path))],
+  };
+  const layout = (await findLayout(both))!;
+  const mods = await listMods(both, layout);
+  return (path) => openActiveArc(both, layout, mods, path);
+}
+
+describe('pigmento', () => {
+  it('sabe qué partes de la armadura tiñe el juego', async () => {
+    const { loaded } = await openDemo('armor/001');
+    expect(loaded.tinted.map(({ part, sex }) => `${sex} ${part}`)).toEqual(['m body', 'm wst', 'f body', 'f wst']);
+    for (const { name, meshes } of loaded.models) {
+      expect(meshes.some((mesh) => mesh.tinted)).toBe(loaded.tinted.some(({ id }) => id === name));
+    }
+  });
+
+  it('no teñir es un cambio más: cuenta, se quita y se deshace', async () => {
+    const { loaded, item } = await openDemo('armor/001');
+    const body = loaded.tinted.filter(({ part }) => part === 'body');
+    const off = applyAction(NO_EDITS, { type: 'tint', item, files: loaded.tinted, isTinted: false });
+    expect(editedItems(off)).toEqual([item]);
+    expect(untintedParts(off, item.id)).toEqual(['Pecho', 'Cintura']);
+    expect(summarize(off, loaded.textures)).toMatchObject({ isChanged: false, isMixed: false });
+
+    const onlyWaist = applyAction(off, { type: 'tint', item, files: body, isTinted: true });
+    expect(untintedParts(onlyWaist, item.id)).toEqual(['Cintura']);
+    expect(untintedParts(applyAction(off, { type: 'reset', ids: body.map(({ id }) => id) }), item.id)).toEqual(['Cintura']);
+    expect(isEmpty(applyAction(off, { type: 'remove-item', itemId: item.id }))).toBe(true);
+
+    const action = { type: 'tint', item, files: loaded.tinted, isTinted: false } as const;
+    const history = historyReducer(EMPTY_HISTORY, { type: 'edit', action, time: 0 });
+    expect(isEmpty(historyReducer(history, { type: 'undo' }).present)).toBe(true);
+  });
+
+  it('cambiar un color no toca lo que no se tiñe, ni al revés', async () => {
+    const { loaded, item } = await openDemo('armor/001');
+    const off = applyAction(NO_EDITS, { type: 'tint', item, files: loaded.tinted, isTinted: false });
+    const both = applyAction(off, { type: 'adjust', item, textures: loaded.textures, values: { hue: 90 } });
+    expect(both.untinted).toBe(off.untinted);
+    expect(both.textures.size).toBe(loaded.textures.length);
+    expect(applyAction(both, { type: 'tint', item, files: loaded.tinted, isTinted: true }).textures).toBe(both.textures);
+  });
+
+  it('en el mod viaja junto a la textura, y el juego deja de teñir', async () => {
+    const { loaded, item } = await openDemo('armor/001');
+    const skirt = loaded.textures.filter(({ part, sex }) => part === 'wst' && sex === 'm');
+    let edits = applyAction(NO_EDITS, { type: 'tint', item, files: loaded.tinted, isTinted: false });
+    edits = applyAction(edits, { type: 'tone', item, textures: skirt, tone: 0, color: '#1e50c8' });
+    const zip = unzipSync(await buildMod(edits, { name: 'Lisa', author: '' }));
+
+    const inside = 'Lisa/romfs/nativeNX/partial/Lisa/arc/player/com';
+    const names = (await readArc(new Blob([zip[`${inside}/m/001/wst.arc`]]))).map(({ name, type }) => [name, type]);
+    expect(names).toEqual([[skirt[0].id, ENTRY.texture], ['player\\mod\\m\\pl001\\wst', ENTRY.material]]);
+    expect(Object.keys(zip)).toHaveLength(5);
+
+    const now = await loadItem(await demoItem('armor/001'), await install(zip));
+    expect(now.tinted).toEqual([]);
+    expect(now.models.flatMap(({ meshes }) => meshes)).toHaveLength(loaded.models.flatMap(({ meshes }) => meshes).length);
+    const readme = new TextDecoder().decode(zip['Lisa/LEEME.txt']);
+    expect(readme).toContain('Aprendiz (sin pigmento: pecho, cintura)');
   });
 });
 
@@ -205,7 +280,7 @@ describe('mod', () => {
   it('el juego lo combina con lo suyo y enseña la textura nueva', async () => {
     const { loaded, item } = await openDemo('w01/001');
     const [texture] = loaded.textures;
-    const edits = applyAction(new Map(), { type: 'tone', item, textures: [texture], tone: 0, color: '#1e50c8' });
+    const edits = applyAction(NO_EDITS, { type: 'tone', item, textures: [texture], tone: 0, color: '#1e50c8' });
     const zip = unzipSync(await buildMod(edits, { name: 'Azul', author: 'Yo' }));
 
     const inside = 'Azul/romfs/nativeNX/partial/Azul/arc/weapon/w01/001.arc';
@@ -215,26 +290,20 @@ describe('mod', () => {
     expect(entries[0].sizeAndFlags).toBe(texture.entry.sizeAndFlags);
     expect(readTextureInfo(unpack(entries[0]))).toEqual(readTextureInfo(unpack(texture.entry)));
 
-    // Se «instala» en la carpeta mods y se vuelve a abrir el arma, como haría el juego.
-    const demo = createDemo();
-    const files = new Map<string, () => Blob>([[`mods/${inside}`, () => new Blob([zip[inside]])]]);
-    const installed = new FilesSource('con mod', files);
-    const both = { label: '', open: async (p: string) => (await installed.open(p)) ?? demo.open(p), list: async (p: string) => [...(await installed.list(p)), ...(await demo.list(p))] };
-    const layout = (await findLayout(both))!;
-    const active = await openActiveArc(both, layout, await listMods(both, layout), texture.file);
+    const active = await (await install(zip))(texture.file);
     const now = active!.find(({ name, type }) => name === texture.id && type === ENTRY.texture)!;
     expect(now.mod).toBe('Azul');
-    expect(colorError(decodeTexture(unpack(now)), bake(edits.get(texture.id)!))).toBeLessThan(3);
+    expect(colorError(decodeTexture(unpack(now)), bake(edits.textures.get(texture.id)!))).toBeLessThan(3);
     expect(active).toHaveLength(5);
   });
 
   it('avisa de quién son las texturas de partida', async () => {
     const { loaded, item } = await openDemo('w01/001');
     const borrowed = { ...loaded.textures[0], mod: 'Pack HD' };
-    const edits = applyAction(new Map(), { type: 'adjust', item, textures: [borrowed], values: { light: 10 } });
+    const edits = applyAction(NO_EDITS, { type: 'adjust', item, textures: [borrowed], values: { light: 10 } });
     const zip = unzipSync(await buildMod(edits, { name: 'X', author: '' }));
     const readme = new TextDecoder().decode(zip['X/LEEME.txt']);
-    expect(readme).toContain('Hecho a partir de las texturas de: Pack HD');
+    expect(readme).toContain('Hecho a partir de los archivos de: Pack HD');
     expect(readme).toContain('Espada de prácticas');
   });
 });

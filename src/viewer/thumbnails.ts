@@ -2,6 +2,7 @@
 import { PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { ARMOR, type CatalogItem } from '../game/catalog.ts';
 import { loadItem, type ItemModel, type OpenArc } from '../game/item.ts';
+import { factoryPigment } from '../game/pigments.ts';
 import { buildItem } from './build.ts';
 import { arrangeWeapon, fitCamera, VIEW } from './pose.ts';
 import { addLights } from './stage.ts';
@@ -86,6 +87,7 @@ export class ThumbnailMaker {
     if (!models.length || this.isClosed) return null;
     this.renderer ??= this.createRenderer();
     const built = buildItem(models);
+    built.tint(({ sex }) => factoryPigment(item, sex));
     const groups = built.parts.map(({ group }) => group);
     this.scene.add(...groups);
     if (item.category === ARMOR) {

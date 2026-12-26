@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { armorTable, packGear, weaponTable } from '../src/demo/index.ts';
+import { armorTable, colorTable, packGear, weaponTable } from '../src/demo/index.ts';
 import { createArc } from '../src/demo/files.ts';
 import { swordAndShield } from '../src/demo/gear.ts';
 import { ENTRY, readArc, repack, unpack, writeArc } from '../src/formats/arc.ts';
@@ -7,6 +7,7 @@ import { createTexts } from '../src/formats/text.ts';
 import { loadCatalog, setName } from '../src/game/catalog.ts';
 import { findLayout } from '../src/game/layout.ts';
 import { listMods, openActiveArc, parseLoadOrder } from '../src/game/mods.ts';
+import { factoryPigment, NO_PIGMENT } from '../src/game/pigments.ts';
 import { FilesSource } from '../src/game/source.ts';
 
 type Files = Record<string, Uint8Array<ArrayBuffer> | string>;
@@ -102,9 +103,10 @@ describe('catálogo', () => {
       table('weapon01BaseData', weaponTable([[0, 0], [1, 2], [1, 1], [99, 99]])),
       table('armorSeriesData', armorTable([
         { model: 0, blademaster: true, gunner: true },
-        { model: 7, blademaster: true, gunner: false },
-        { model: 7, blademaster: true, gunner: false },
+        { model: 7, blademaster: true, gunner: false, pigments: { m: 2 } },
+        { model: 7, blademaster: true, gunner: false, pigments: { m: 1, f: 1 } },
       ])),
+      table('equipBaseColorData', colorTable(['#ffffff', '#60dad4', '#a33633'])),
     ]),
     [`${NATIVE}/spa/arc/resident_spa.arc`]: createArc([
       text('weapon01MsgData', [
@@ -129,6 +131,14 @@ describe('catálogo', () => {
       ['w01/002', 'Filo real', ['Filo noble', 'Filo pobre']],
       ['armor/007', 'Kirin (espadachín)', ['Kirin S']],
     ]);
+  });
+
+  it('sabe de qué color sale cada armadura, en hombre y en mujer', async () => {
+    const game = source(files);
+    const [sword, , armor] = await loadCatalog(game, (await findLayout(game))!);
+    expect(armor.pigment).toEqual({ m: '#a33633', f: '#60dad4' });
+    expect(sword.pigment).toEqual({});
+    expect([factoryPigment(armor, 'f'), factoryPigment(sword, null)]).toEqual(['#60dad4', NO_PIGMENT]);
   });
 
   it('se puede buscar sin tildes y por el nombre de una pieza', async () => {

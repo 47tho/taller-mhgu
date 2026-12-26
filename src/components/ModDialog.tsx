@@ -4,7 +4,7 @@ import { categoryName } from '../game/catalog.ts';
 import { borrowedMods, buildMod, folderName } from '../skin/export.ts';
 import type { Edits } from '../skin/edits.ts';
 import { download } from '../skin/images.ts';
-import { editedItems } from '../skin/summary.ts';
+import { editedItems, untintedParts } from '../skin/summary.ts';
 import './ModDialog.css';
 
 interface Props {
@@ -62,10 +62,14 @@ export function ModDialog({ edits, isDemo, onRemove, onDownloaded, onClose }: Pr
 
         <h3>Qué cambia</h3>
         <ul className="mod-dialog__items">
-          {items.map(({ item }) => (
+          {items.map((item) => (
             <li key={item.id}>
               <span>
-                {item.title} <small>{categoryName(item.category)}</small>
+                {item.title}{' '}
+                <small>
+                  {categoryName(item.category)}
+                  {untintedParts(edits, item.id).length > 0 && ', sin pigmento'}
+                </small>
               </span>
               <button type="button" className="button button--quiet" onClick={() => onRemove(item.id)}>
                 Quitar<span className="visually-hidden"> {item.title}</span>
@@ -78,7 +82,7 @@ export function ModDialog({ edits, isDemo, onRemove, onDownloaded, onClose }: Pr
         {isDemo && <p className="hint">Es una skin del equipo de ejemplo: sirve para ver cómo queda el mod, pero en el juego no cambia nada.</p>}
         {mods.length > 0 && (
           <p className="hint">
-            Parte de las texturas de {mods.join(', ')}. Para ti, úsala sin problema; antes de publicarla, pide permiso a su autor.
+            Parte de los archivos de {mods.join(', ')}. Para ti, úsala sin problema; antes de publicarla, pide permiso a su autor.
           </p>
         )}
         {error && (

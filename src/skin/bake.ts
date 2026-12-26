@@ -29,12 +29,12 @@ export function bake(edit: SkinEdit): Picture {
 
 /** Cómo está ahora una textura, tenga cambios o no. */
 export function currentPicture(edits: Edits, texture: ItemTexture): Picture {
-  const edit = edits.get(texture.id);
+  const edit = edits.textures.get(texture.id);
   return edit ? bake(edit) : texture.picture;
 }
 
 /** La textura con todo apagado menos un color de la paleta: enseña qué zonas de la pieza son de ese color. */
 export function spotlight(edits: Edits, texture: ItemTexture, palette: Tone[], tone: number): Picture {
-  const source = edits.get(texture.id)?.image?.picture ?? texture.picture;
+  const source = edits.textures.get(texture.id)?.image?.picture ?? texture.picture;
   return recolorerOf(source, palette).spotlight(currentPicture(edits, texture), tone);
 }

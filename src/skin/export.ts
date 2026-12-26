@@ -1,10 +1,12 @@
-// Convierte los cambios en un mod instalable: un ZIP con archivos .arc «parciales», que llevan solo la textura cambiada.
+// Convierte los cambios en un mod instalable: un ZIP con archivos .arc «parciales», que llevan solo lo que se ha cambiado.
 // El juego los combina con los suyos al arrancar, así que el mod pesa poco, convive con otros y no reparte el resto.
 import { strToU8, zipSync, type Zippable } from 'fflate';
 import { repack, unpack, writeArc, type ArcEntry } from '../formats/arc.ts';
+import { withoutTint } from '../formats/materials.ts';
 import { encodeTexture } from '../formats/texture.ts';
 import { bake } from './bake.ts';
-import type { Edits, SkinEdit } from './edits.ts';
+import type { Edits, SkinEdit, Untinted } from './edits.ts';
+import { editedItems, untintedParts } from './summary.ts';
 
 export interface ModInfo {
   name: string;
@@ -23,25 +25,30 @@ export function folderName(name: string): string {
   return clean || 'Mi skin';
 }
 
-/** Mods de los que salen las texturas de partida, sin repetir. */
-export function borrowedMods(edits: Edits): string[] {
-  return [...new Set([...edits.values()].map((edit) => edit.texture.mod).filter((mod) => mod !== null))];
+/** Mods de los que salen los archivos de partida, sin repetir. */
+export function borrowedMods({ textures, untinted }: Edits): string[] {
+  const sources = [...[...textures.values()].map((edit) => edit.texture), ...[...untinted.values()].map(({ file }) => file)];
+  return [...new Set(sources.map(({ mod }) => mod).filter((mod) => mod !== null))];
 }
 
 function readme(edits: Edits, info: ModInfo): string {
-  const items = [...new Set([...edits.values()].map((edit) => edit.item.title))];
   const mods = borrowedMods(edits);
+  const items = editedItems(edits).map(({ id, title }) => {
+    const parts = untintedParts(edits, id);
+    return parts.length ? `${title} (sin pigmento: ${parts.join(', ').toLowerCase()})` : title;
+  });
   return [
     info.name,
     info.author && `Por ${info.author}`,
     '',
     'Cambia el aspecto de:',
     ...items.map((item) => `  - ${item}`),
+    ...(edits.untinted.size ? ['', 'Sin pigmento: el tono de armadura que elijas en casa no cambia esas partes, que se ven con los colores del mod.'] : []),
     '',
     'Instalación en MHGURecomp (PC): copia la carpeta de este ZIP dentro de la carpeta mods del juego.',
     'Se activa y se ordena en la pestaña Mods de los ajustes. Si otro mod cambia lo mismo, gana el último de la lista.',
     'En emulador hace falta además el mod «Partial Arc Support».',
-    ...(mods.length ? ['', `Hecho a partir de las texturas de: ${mods.join(', ')}. Pide permiso a su autor antes de publicarlo.`] : []),
+    ...(mods.length ? ['', `Hecho a partir de los archivos de: ${mods.join(', ')}. Pide permiso a su autor antes de publicarlo.`] : []),
     '',
     'Hecho con el Taller de skins de MHGU. Proyecto de aficionados sin relación con Capcom.',
   ]
@@ -54,6 +61,8 @@ function editedEntry(edit: SkinEdit): ArcEntry {
   return repack(entry, encodeTexture(unpack(entry), bake(edit)));
 }
 
+const untintedEntry = ({ file: { entry } }: Untinted): ArcEntry => repack(entry, withoutTint(unpack(entry)));
+
 /** Crea el ZIP. Comprimir texturas lleva su tiempo, así que entre una y otra deja respirar a la página. */
 export async function buildMod(
   edits: Edits,
@@ -62,15 +71,15 @@ export async function buildMod(
 ): Promise<Uint8Array<ArrayBuffer>> {
   const folder = folderName(info.name);
   const byFile = new Map<string, ArcEntry[]>();
+  const add = (path: string, entry: ArcEntry) => byFile.set(path, [...(byFile.get(path) ?? []), entry]);
+  const { textures, untinted } = edits;
   let done = 0;
-  for (const edit of edits.values()) {
-    onProgress(done++, edits.size);
+  for (const edit of textures.values()) {
+    onProgress(done++, textures.size);
     await new Promise((resolve) => setTimeout(resolve));
-    const entries = byFile.get(edit.texture.file) ?? [];
-    entries.push(editedEntry(edit));
-    byFile.set(edit.texture.file, entries);
+    add(edit.texture.file, editedEntry(edit));
   }
-  onProgress(done, edits.size);
+  for (const piece of untinted.values()) add(piece.file.file, untintedEntry(piece));
 
   const files: Zippable = { [`${folder}/LEEME.txt`]: strToU8(`\uFEFF${readme(edits, info)}`) };
   for (const [path, entries] of byFile) {
